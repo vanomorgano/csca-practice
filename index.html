@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>CSCA · Тренировка математики</title>
+</head>
+<body>
+  <main class="app">
+    <header class="top"><button class="brand home-brand" id="homeBtn" aria-label="На главный экран"><div class="mark">中</div><div><div class="eyebrow">ПОДГОТОВКА К ПОСТУПЛЕНИЮ</div><h1>CSCA<span>·</span></h1></div></button><div class="top-actions"><span id="examTimer" class="exam-timer hidden">60:00</span><button class="icon-btn" id="statsBtn" aria-label="Статистика">↗</button></div></header>
+    <section class="welcome"><div class="welcome-copy"><div class="eyebrow light">ТВОЙ ПЛАН НА СЕГОДНЯ</div><h2>Маленький шаг.<br>Большой результат.</h2><p>Математика · тренировка по темам</p></div><div class="orbit"><div>数<br><small>MATH</small></div></div></section>
+    <section class="section-heading"><div><div class="eyebrow">ТРЕНИРОВКА</div><h2>Выбери режим</h2></div></section>
+    <section class="modes"><button id="randomBtn"><span>⤨</span><b>Случайная практика</b><small>Все 700 вопросов · в случайном порядке</small></button><button id="mockBtn"><span>◷</span><b>Пробный экзамен</b><small>48 вопросов · 60 минут</small></button></section>
+    <section class="section-heading topic-heading"><div><div class="eyebrow">КОРОТКАЯ ПРАКТИКА</div><h2>Выбери тему</h2></div></section>
+    <section class="syllabus-note" id="syllabusNote"><strong>Ориентир — программа CSCA</strong><p>В ней 4 модуля: множества и неравенства; функции; геометрия и алгебра; вероятность и статистика. Текущий банк ещё не покрывает все подтемы программы. <a href="review-sources.md">Посмотреть обзор тренажёров и карту тем</a></p></section>
+    <section class="topics" id="topics"></section>
+    <section class="question-card hidden" id="quiz">
+      <div class="qtop"><button class="back" id="backBtn">← Назад</button><span id="qTimer" class="timer">01:15</span><span id="qcount"></span></div>
+      <div class="progress"><i id="bar"></i></div>
+      <div class="qtopic" id="qtopic"></div><h2 id="prompt"></h2>
+      <details class="theory"><summary>Сначала теория по теме</summary><div id="theoryText"></div></details>
+      <div class="choices" id="choices"></div>
+      <div class="feedback hidden" id="feedback"></div>
+      <details class="solution hidden" id="solution"><summary>Открыть пошаговое решение</summary><div id="solutionText"></div></details>
+      <button class="next hidden" id="nextBtn">Следующий вопрос <span>→</span></button>
+    </section>
+    <section class="stats-row"><div><strong id="done">0</strong><span>решено</span></div><div><strong id="accuracy">—</strong><span>точность</span></div><div><strong id="streak">0</strong><span>дней подряд</span></div></section>
+    <section class="official"><div class="doc-icon">↗</div><div><strong>Официальный образец CSCA</strong><span>Открой оригинальные материалы экзамена</span></div><a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener" aria-label="Открыть официальный образец">↗</a></section>
+    <section class="source-pack"><div class="eyebrow">ЕЩЁ МАТЕРИАЛЫ</div><h3>Задачники и разборы по математике</h3><p>Открытая подборка SICYES: упражнения и ответы по темам от множеств и неравенств до вероятности, производных и комплексных чисел.</p><a href="https://github.com/sicyes-studyinchina/csca.school/tree/main/CSCA-Mathematics" target="_blank" rel="noopener">Открыть подборку на GitHub <span>↗</span></a><small>Источник разрешает личное обучение; коммерческое использование запрещено. Материалы подборки не считаются официальными экзаменационными вопросами.</small></section>
+    <button class="wrongbook" id="wrongBtn">▤ Мои ошибки <span id="wrongCount">0</span></button>
+    <footer>Авторские тренировочные задания по программе CSCA<br><span>Официальный образец принадлежит CSC</span></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
