@@ -1,121 +1,419 @@
-const topics=['Алгебра','Функции','Тригонометрия','Геометрия','Вероятность','Последовательности','Уравнения'];
-const fmt=n=>Number.isInteger(n)?String(n):String(Number(n.toFixed(3))).replace('.',',');
-const theoryByTopic={
-'Алгебра':'АЛГОРИТМ\n1. Прочитай, что нужно найти: значение выражения, корень, сумму корней или целое решение.\n2. Перед преобразованиями выпиши ограничения: знаменатель ≠ 0; подкоренное выражение ≥ 0; аргумент логарифма > 0.\n3. Упрощай выражения по правилам: a²−b²=(a−b)(a+b); при одинаковом основании степеней складывай/вычитай показатели; логарифм переводи в показательную форму.\n4. В уравнении делай одно и то же с обеими частями. В неравенстве при умножении или делении на отрицательное число переверни знак.\n5. Если просят наименьшее целое x при x>r, ответ равен ⌊r⌋+1; при x≥r — ⌈r⌉.\n6. Подставь ответ в исходное выражение и проверь ограничения.',
-'Функции':'АЛГОРИТМ\n1. Определи тип функции и область определения. Для корня подкоренное выражение должно быть ≥ 0, для дроби знаменатель ≠ 0.\n2. Чтобы найти f(c), подставь c вместо каждого x, сохраняя скобки.\n3. Для пересечения графиков приравняй формулы y₁=y₂ и реши уравнение.\n4. Для y=a(x−h)²+k вершина равна (h,k); если a>0, минимум k, если a<0 — максимум k.\n5. Для оси параболы с корнями r и s используй x=(r+s)/2. Для обратной функции запиши y=f(x), поменяй x и y местами и вырази y.\n6. После преобразований подставь найденную точку или значение обратно в исходную функцию.',
-'Тригонометрия':'АЛГОРИТМ\n1. Проверь, указаны градусы или радианы; не смешивай единицы.\n2. Сначала ищи тождества: sin²x+cos²x=1, 1−cos²x=sin²x, tan x=sin x/cos x.\n3. Для sin(α+β) и cos(α+β) используй формулы сложения. Например, tan(α+45°)=(tan α+1)/(1−tan α), если знаменатель не равен нулю.\n4. Для y=A sin(kx)+d амплитуда равна |A|, период в радианах равен 2π/|k|.\n5. Решая уравнение, запиши общий набор корней и перечисли только те, которые попадают в заданный замкнутый или открытый промежуток.\n6. Проверь граничные точки: концы замкнутого промежутка тоже считаются, если подходят.',
-'Геометрия':'АЛГОРИТМ\n1. Сделай схему и подпиши известные стороны, углы, координаты и то, что требуется найти.\n2. Для прямоугольного треугольника используй Пифагора: c²=a²+b². Для расстояния между точками — √((x₂−x₁)²+(y₂−y₁)²).\n3. Площадь треугольника S=ah/2, параллелограмма S=ah, круга S=πr². Если спрашивают отношение площади после изменения масштаба в k раз, площадь меняется в k² раз.\n4. Для правильного n-угольника внутренний угол α=180°−360°/n; отсюда n=360°/(180°−α).\n5. Для куба с ребром a объём V=a³, полная площадь поверхности S=6a². Для векторов (x₁,y₁) и (x₂,y₂) скалярное произведение равно x₁x₂+y₁y₂.\n6. Проверь единицы, знак и то, спрашивают ли длину, квадрат длины, площадь или объём.',
-'Вероятность':'АЛГОРИТМ\n1. Определи все равновозможные исходы и общее число исходов. Убедись, что исходы действительно равновозможны.\n2. Для одного выбора P=число благоприятных исходов / общее число исходов. Для выбора k объектов из n без порядка используй C(n,k)=n!/(k!(n−k)!).\n3. При последовательном выборе без возвращения пересчитывай состав оставшихся объектов на каждом шаге и перемножай вероятности шагов.\n4. Для независимых событий P(A∩B)=P(A)P(B). Для объединения P(A∪B)=P(A)+P(B)−P(A∩B).\n5. Для «хотя бы одного» часто проще найти противоположное событие: P(≥1)=1−P(0). Для «ровно одного из двух одинаковых испытаний» учти два порядка: p(1−p)+(1−p)p.\n6. Проверь, что итог лежит между 0 и 1; если речь о шансах как отношении, различай вероятность и отношение благоприятных исходов к неблагоприятным.',
-'Последовательности':'АЛГОРИТМ\n1. Определи тип: в арифметической прогрессии соседние члены отличаются на постоянное d; в геометрической каждый член получается умножением на q.\n2. АП: aₙ=a₁+(n−1)d; сумма Sₙ=n(a₁+aₙ)/2=n(2a₁+(n−1)d)/2.\n3. ГП: aₙ=a₁qⁿ⁻¹; при q≠1 сумма первых n членов Sₙ=a₁(qⁿ−1)/(q−1).\n4. Если дана сумма первых n членов Sₙ, то aₙ=Sₙ−Sₙ₋₁ (для n≥2); первый член a₁=S₁.\n5. Сумма бесконечной ГП существует только при |q|<1 и равна a₁/(1−q).\n6. В задачах «не превосходит» составь неравенство для номера n, реши его и проверь, что n — положительное целое.',
-'Уравнения':'АЛГОРИТМ\n1. Выпиши ОДЗ: знаменатель не равен нулю, подкоренное выражение неотрицательно, аргументы логарифмов положительны.\n2. Линейные системы решай сложением или подстановкой; найденную пару подставь в оба исходных уравнения.\n3. Квадратное уравнение решай разложением на множители или через дискриминант. Для ax²+bx+c=0: D=b²−4ac; корни (−b±√D)/(2a).\n4. При |A|=c (c≥0) рассмотри два случая A=c и A=−c. При возведении в квадрат потом обязательно проверь корни в исходном уравнении.\n5. В показательном уравнении приведи обе части к одному положительному основанию. В логарифмическом сначала зафиксируй ОДЗ, затем используй logₐu+logₐv=logₐ(uv).\n6. Рациональное уравнение решай с сохранением запрета на нулевой знаменатель; в конце проверь каждый кандидат подстановкой.'
-};
-const solutionMethod={
-'Алгебра':'Выбираем преобразование по виду выражения: разложение на множители, свойства степеней/логарифмов или равносильное преобразование уравнения.',
-'Функции':'Используем определение функции и её вид: подстановка аргумента, равенство формул в точке пересечения либо свойства вершины/обратной функции.',
-'Тригонометрия':'Сначала применяем тождество или формулу сложения, затем учитываем периодичность и заданный промежуток.',
-'Геометрия':'Выбираем формулу, которая связывает данные величины с искомой, и подставляем значения с единицами.',
-'Вероятность':'Считаем пространство исходов, затем применяем правило произведения, сложения или дополнения в зависимости от условия.',
-'Последовательности':'Определяем тип последовательности, выбираем формулу n-го члена/суммы и подставляем индекс и параметры.',
-'Уравнения':'Сохраняем равносильность преобразований, учитываем ОДЗ и в конце проверяем найденные корни.'
-};
-function q(topic,text,answer,explain,step=1){const candidates=[answer+step,answer-step,answer*2,answer+2*step,answer-2*step,answer+1,answer-1,answer*3,-answer,answer+3*step];const distractors=[];for(const value of candidates){if(Number.isFinite(value)&&Math.abs(value-answer)>1e-8&&!distractors.some(v=>Math.abs(v-value)<1e-8))distractors.push(value);if(distractors.length===3)break}const opts=[answer,...distractors];const shift=(Math.abs(Math.round(answer*7))+text.length)%4;const shuffled=[...opts.slice(shift),...opts.slice(0,shift)];const module=/неравенств/i.test(text)?'M1':topic==='Вероятность'?'M4':topic==='Функции'||topic==='Тригонометрия'||topic==='Последовательности'||/log|2\^|3\^|5\^|√|sqrt/i.test(text)?'M2':'M3';return{topic,module,subtopic:/неравенств/i.test(text)?'Неравенства':topic,text,answer:shuffled.findIndex(v=>Math.abs(v-answer)<1e-8),options:shuffled.map(fmt),theory:theoryByTopic[topic],explain};}
-const builders={
-'Алгебра':[
-i=>{let a=2+i%7,b=3+i%5,x=2+i%9;return q('Алгебра',`Реши уравнение ${(a)}(x − ${b}) − ${x} = ${a*(x+2-b)-(x+2)}.`,x+2,`Раскрой скобки и перенеси слагаемые: x = ${x+2}.`)},
-i=>{let r=2+i%8,s=r+2+i%5;return q('Алгебра',`Найди сумму корней уравнения x² − ${r+s}x + ${r*s} = 0.`,r+s,`По теореме Виета сумма корней равна ${r+s}.`)},
-i=>{let a=2+i%4,b=2+(i*3)%5;return q('Алгебра',`Вычисли значение выражения (2^${a} · 4^${b}) / 8^${Math.floor((a+b)/3)}.`,Math.pow(2,2*a+2*b-3*Math.floor((a+b)/3)),`Переведи всё в степени двойки и вычти показатель знаменателя.` ,2)},
-i=>{let n=2+i%5,k=3+i%7;return q('Алгебра',`Реши: log₂(x − ${k}) = ${n}.`,Math.pow(2,n)+k,`Из определения логарифма x−${k}=2^${n}; проверь положительность аргумента.`)},
-i=>{let r=2+i%6,s=4+i%7;return q('Алгебра',`Найди значение x² + ( ${r+s} )x + ${r*s} при x = −${r}.`,0,`Подставь x=−${r}: выражение раскладывается в (x+${r})(x+${s}).`)},
-i=>{let a=2+i%5,b=1+i%6,c=2+i%7;let x=(c-b)/a;return q('Алгебра',`Реши неравенство ${a}x + ${b} > ${c}. Найди наименьшее целое решение.`,Math.floor(x)+1,`x > (${c}−${b})/${a}; наименьшее целое решение — ${Math.floor(x)+1}.`)},
-i=>{let a=2+i%5,b=2+(i*2)%6;return q('Алгебра',`Упрости (x²−${a*a})/(x−${a}) + (x²−${b*b})/(x+${b}) и найди значение при x=${a+b}.`,3*a+b,`Сократи разности квадратов: получаем (x+${a})+(x−${b}); подставь x=${a+b}, результат ${3*a+b}.`)},
-i=>{let a=2+i%6,b=3+i%5,c=2+i%4;return q('Алгебра',`Реши систему ${a}x + y = ${a*3+2}; x − ${b}y = ${3-b*2}. Найди x+y.`,5,`Подстановка даёт x=3, y=2, поэтому x+y=5.`)},
-i=>{let a=2+i%7,r=2+i%5;return q('Алгебра',`Если x + 1/x = ${a}, найди x² + 1/x².`,a*a-2,`Возведи равенство в квадрат: искомое + 2 = ${a*a}.`)},
-i=>{let a=2+i%5,b=2+(i*3)%6;return q('Алгебра',`Разложи и вычисли при x=${a+b}: (x−${a})² − (x−${b})².`,(b-a)*(2*(a+b)-a-b),`Это разность квадратов; после подстановки значение равно ${(b-a)*(a+b)}.`)}
-],
-'Функции':[
-i=>{let a=2+i%6,b=1+i%8,x=2+i%7;return q('Функции',`Для f(x)=${a}x²−${b}x+1 найди f(${x})−f(−${x}).`,-2*b*x,`Квадратные и постоянные слагаемые сокращаются; остаётся −2·${b}·${x}.`,2)},
-i=>{let h=2+i%7,k=3+i%8;return q('Функции',`Найди ординату вершины параболы y=x²−${2*h}x+${h*h+k}.`,k,`Дополнение до квадрата: y=(x−${h})²+${k}.`)},
-i=>{let a=2+i%5,b=2+i%6;return q('Функции',`Найди x-координату пересечения y=${a}x+${b} и y=−${a}x+${b+2*a*3}.`,3,`Приравняй правые части: 2·${a}x=${a*6}; x=3.`)},
-i=>{let a=2+i%5,b=3+i%6;return q('Функции',`Для g(x)=√(${a}x−${b}) найди наименьшее целое x из области определения.`,Math.ceil(b/a),`Требуется ${a}x−${b}≥0, поэтому x≥${b/a}.`)},
-i=>{let r=2+i%7,s=r+2+i%6;return q('Функции',`Функция f(x)=(x−${r})(x−${s}). Найди абсциссу оси симметрии.`,(r+s)/2,`Ось проходит посередине между корнями: (${r}+${s})/2.` ,0.5)},
-i=>{let a=2+i%6,b=3+i%7;return q('Функции',`Для f(x)=(${a}x−${b})/(x+1) найди f(1).`,(a-b)/2,`Подставь x=1: (${a}−${b})/2=${(a-b)/2}.`,0.5)},
-i=>{let a=2+i%6,b=1+i%7;return q('Функции',`Для f(x)=x²−${a}x+${b} найди сумму значений f(1)+f(${a-1}).`,2*(1-a+b),`Подставь оба аргумента и сложи результаты; из-за симметрии они равны.` ,2)},
-i=>{let a=2+i%5,b=2+i%8;return q('Функции',`Функция y=${a}(x−${b})²−${a+1} имеет минимум. Чему он равен?`,-(a+1),`Квадрат неотрицателен, минимальное значение достигается при x=${b}.`)},
-i=>{let a=2+i%6,b=2+i%5;return q('Функции',`Найди обратную функцию к f(x)=${a}x−${b}: вычисли f⁻¹(${a*4-b}).`,4,`Реши ${a*4-b}=${a}x−${b}; получаем x=4.`)},
-i=>{let a=2+i%6,b=2+i%7;return q('Функции',`График y=x² сдвинули на ${a} вправо и на ${b} вниз. Найди y при x=${a+2}.`,4-b,`Новая функция (x−${a})²−${b}; подстановка даёт 4−${b}.`)}
-],
-'Тригонометрия':[
-i=>{let a=2+i%8;return q('Тригонометрия',`Вычисли 2sin²(${30*a}°)+2cos²(${30*a}°)+${a}.`,2+a,`Используй sin²t+cos²t=1: выражение равно 2+${a}.`)},
-i=>{let a=2+i%7;return q('Тригонометрия',`Найди наименьший положительный угол α, если cos α = cos(${30*a}°), 0°<α<360°.`,30*a,`В указанном промежутке подходит α=${30*a}°.` ,30)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Реши sin x=0 на [0°, 360°]. Сколько решений?`,3,`Решения: 0°, 180°, 360° — всего 3.`)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Если tan α=${a}/(${a+1}), найди tan(α+45°) при допустимом α.`,2*a+1,`Шаг 1: обозначь t=tan α=${a}/${a+1}. Шаг 2: по формуле tan(α+45°)=(t+1)/(1−t). Шаг 3: подставь t: [${a}/${a+1}+1]/[1−${a}/${a+1}]=[${2*a+1}/(${a+1})]/[1/(${a+1})]=${2*a+1}.`)},
-i=>{let a=2+i%7;return q('Тригонометрия',`Сколько решений cos x=1/2 имеет на [0°, ${360*(a+1)}°]?`,2*(a+1),`На каждом полном периоде 360° есть два решения; периодов ${a+1}.`)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Упрости (1−cos²x)/sin²x при sin x≠0.`,1,`По тождеству 1−cos²x=sin²x, отношение равно 1.`)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Найди амплитуду функции y=${a}sin(2x)−3.`,a,`Амплитуда синусоиды равна модулю коэффициента перед sin.`)},
-i=>{let a=2+i%5;return q('Тригонометрия',`Период y=cos(${a}x) в радианах, умноженный на ${a}, равен…`,2*Math.PI,`Период равен 2π/${a}; после умножения на ${a} получаем 2π.`)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Если sin α=3/5 и α острый, найди 25cos²α.`,16,`cos²α=1−9/25=16/25, значит результат 16.`)},
-i=>{let a=2+i%6;return q('Тригонометрия',`Реши 2cos²x−1=0 на [0°, 360°]. Сколько решений?`,4,`cos²x=1/2; на полном периоде четыре угла.`)}
-],
-'Геометрия':[
-i=>{let a=3+i%8,b=4+i%7;return q('Геометрия',`Прямоугольник имеет стороны ${a} и ${b}. Найди квадрат диагонали.`,a*a+b*b,`По теореме Пифагора d²=${a}²+${b}².`)},
-i=>{let r=2+i%8;return q('Геометрия',`Радиус круга увеличили в ${r} раза. Во сколько раз изменилась площадь?`,r*r,`Площадь пропорциональна квадрату радиуса.`)},
-i=>{let a=3+i%9,h=2+i%7;return q('Геометрия',`Площадь треугольника равна ${a*h}. Основание ${a}. Найди высоту.`,2*h,`S=ah/2, следовательно высота равна 2S/a=${2*h}.`)},
-i=>{let a=2+i%7,n=a+3,angle=180-360/n;return q('Геометрия',`В правильном многоугольнике внутренний угол равен примерно ${fmt(angle)}°. Сколько сторон у многоугольника?`,n,`Формула внутреннего угла: α=180°−360°/n. Перенеси: n=360°/(180°−α). Здесь n=${n}; проверка: 180°−360°/${n}=${fmt(angle)}°.`)},
-i=>{let a=3+i%8;return q('Геометрия',`Объём куба равен ${a*a*a}. Найди площадь полной поверхности.`,6*a*a,`Ребро равно ${a}; полная поверхность равна 6a².`)},
-i=>{let a=3+i%8,b=2+i%6;return q('Геометрия',`Векторы u=(${a},${b}) и v=(${b},−${a}). Найди u·v.`,0,`Скалярное произведение ${a}·${b}+${b}·(−${a})=0.`)},
-i=>{let a=2+i%8,b=3+i%7;return q('Геометрия',`Найди расстояние между (${a},${b}) и (${a+3},${b+4}).`,5,`d=√(3²+4²)=5.`)},
-i=>{let a=3+i%8;return q('Геометрия',`В равнобедренном треугольнике боковые стороны ${a}, основание ${2*a-2}. Найди периметр.`,4*a-2,`Периметр равен 2·${a}+${2*a-2}=${4*a-2}.`)},
-i=>{let a=3+i%8;return q('Геометрия',`Параллелограмм имеет основание ${a+2} и высоту ${a}. Найди площадь.`,a*(a+2),`Площадь параллелограмма равна основание·высота.`)},
-i=>{let a=2+i%8;return q('Геометрия',`У правильной призмы ${a+2} боковых граней. Сколько рёбер у основания?`,a+2,`Число боковых граней равно числу сторон основания.`)}
-],
-'Вероятность':[
-i=>{let a=2+i%7,b=3+i%6;return q('Вероятность',`В мешке ${a} красных и ${b} синих шаров. Два вытаскивают без возвращения. Чему равна вероятность, что оба красные?`,a*(a-1)/((a+b)*(a+b-1)),`Вероятность равна (${a}/${a+b})·(${a-1}/${a+b-1}).`,0.05)},
-i=>{let n=3+i%5;return q('Вероятность',`Монету бросают ${n} раз. Сколько элементарных последовательностей возможно?`,2**n,`Для каждого броска 2 исхода, всего 2^${n}.`)},
-i=>{let a=2+i%6;return q('Вероятность',`События A и B независимы, P(A)=0,5, P(B)=0,${a}. Найди P(A∩B).`,a/20,`Для независимых событий P(A∩B)=P(A)P(B)=0,5·0,${a}.`,0.05)},
-i=>{let a=2+i%7;return q('Вероятность',`Из ${a+5} билетов ${a} выигрышных. Найди вероятность проигрыша.`,5/(a+5),`Проигрышных билетов 5 из ${a+5}.`,0.05)},
-i=>{let a=2+i%6;return q('Вероятность',`Бросают два кубика. Вероятность, что сумма равна ${a+5}?`,(6-Math.abs(7-(a+5)))/36,`Число подходящих упорядоченных пар для суммы ${a+5} делим на 36.`,0.05)},
-i=>{let a=2+i%7;return q('Вероятность',`Вероятность попадания в цель за попытку 0,${a}. При трёх независимых попытках найди вероятность хотя бы одного попадания.`,1-(1-a/10)**3,`Противоположное событие — ни одного попадания: 1−(1−0,${a})³.`,0.05)},
-i=>{let a=2+i%6;return q('Вероятность',`В группе ${a} девушек и 4 юноши выбирают двух. Сколькими способами можно выбрать двух девушек?`,a*(a-1)/2,`Число сочетаний C(${a},2)=${a}·${a-1}/2.`)},
-i=>{let a=2+i%6;return q('Вероятность',`Из колоды 10 карт ${a} отмечены. Наугад берут одну. Шансы в пользу отмеченной карты (отношение) равны…`,a/(10-a),`Шансы = число отмеченных / число неотмеченных = ${a}/${10-a}.`,0.1)},
-i=>{let a=2+i%6;return q('Вероятность',`P(A)=0,${a}, P(B)=0,${a+1}, P(A∩B)=0,${a-1}. Найди P(A∪B).`,(a+(a+1)-(a-1))/10,`Используй P(A∪B)=P(A)+P(B)−P(A∩B). Подставь: 0,${a}+0,${a+1}−0,${a-1}=0,${a+2}.`)},
-i=>{let a=2+i%6;return q('Вероятность',`Событие происходит с вероятностью 1/${a+1}. Какова вероятность, что в двух независимых испытаниях оно произойдёт ровно один раз?`,2*a/((a+1)*(a+1)),`Два порядка: 2·p·(1−p)=2·1/${a+1}·${a}/${a+1}.`,0.03)}
-],
-'Последовательности':[
-i=>{let a=2+i%8,d=2+i%6,n=8+i%8;return q('Последовательности',`В арифметической прогрессии a₁=${a}, d=${d}. Найди a_${n}.`,a+(n-1)*d,`aₙ=a₁+(n−1)d=${a}+${n-1}·${d}.`)},
-i=>{let a=2+i%7,d=2+i%5,n=6+i%6;return q('Последовательности',`Найди сумму первых ${n} членов АП, если a₁=${a}, d=${d}.`,n*(2*a+(n-1)*d)/2,`Sₙ=n(2a₁+(n−1)d)/2.`)},
-i=>{let a=2+i%5,qv=2+i%4,n=3+i%4;return q('Последовательности',`В ГП a₁=${a}, q=${qv}. Найди a_${n}.`,a*qv**(n-1),`aₙ=a₁qⁿ⁻¹=${a}·${qv}^${n-1}.`)},
-i=>{let n=5+i%8;return q('Последовательности',`Последовательность задана aₙ=n²−2n. Найди a_${n+2}−a_${n}.`,4*n+0,`Подставь n+2 и n: (n+2)²−2(n+2)−(n²−2n)=4n.`)},
-i=>{let a=2+i%6;return q('Последовательности',`Сумма первых n членов равна Sₙ=n(3n+1). Найди a₅.`,5*(16)-4*(13),`a₅=S₅−S₄; вычисли обе суммы.`)},
-i=>{let a=2+i%6;return q('Последовательности',`В АП a₄=${a+9}, a₉=${a+24}. Найди разность прогрессии.`,3,`d=(a₉−a₄)/(9−4)=15/5=3.`)},
-i=>{let a=2+i%5;return q('Последовательности',`Найди сумму бесконечной ГП 12, ${12/a}, … если |q|<1 и знаменатель равен 1/${a}.`,12*a/(a-1),`S∞=a₁/(1−q)=12/(1−1/${a}).`,0.5)},
-i=>{let n=4+i%6;return q('Последовательности',`Сколько членов последовательности 3, 7, 11, … не превосходят ${4*n+3}?`,n+1,`3+4(k−1)≤${4*n+3}; реши неравенство относительно k.`)},
-i=>{let a=2+i%6;return q('Последовательности',`В последовательности aₙ=2n²−${a}n найди разность a₆−a₅.`,22-a,`Вычисли a₆=72−6${a} и a₅=50−5${a}; разность 22−${a}.`)},
-i=>{let a=2+i%6;return q('Последовательности',`Для ГП с положительными членами a₂=6, a₄=${6*a*a}. Найди знаменатель q.`,a,`a₄/a₂=q²=${a*a}; положительный знаменатель q=${a}.`)}
-],
-'Уравнения':[
-i=>{let a=2+i%6,b=2+i%7,r=2+i%6;return q('Уравнения',`Реши систему x+y=${a+b}, x−y=${a-b}. Найди x.`,a,`Сложи уравнения: 2x=2${a}, значит x=${a}.`)},
-i=>{let r=2+i%8,s=r+2+i%5;return q('Уравнения',`Реши x²−${r+s}x+${r*s}=0. Найди больший корень.`,s,`Разложение (x−${r})(x−${s})=0; больший корень ${s}.`)},
-i=>{let a=2+i%6;return q('Уравнения',`Реши |2x−${a}|=${a+4}. Найди сумму корней.`,a,`Корни: [${a}±${a+4}]/2; их сумма равна ${a}.`)},
-i=>{let a=2+i%6,b=2+i%5;return q('Уравнения',`Реши 3^(x+${a})=3^${a+b}.`,b,`Основания равны, значит x+${a}=${a+b}, x=${b}.`)},
-i=>{let a=2+i%6;return q('Уравнения',`Реши √(x+${a})=${a}.`,a*a-a,`Возведи обе части в квадрат: x+${a}=${a*a}; проверка ОДЗ выполнена.`)},
-i=>{let a=2+i%6,b=2+i%5;return q('Уравнения',`Реши уравнение ${a}/(x−1)=${b}.`,1+a/b,`Умножь на x−1: x−1=${a}/${b}; x=1+${a}/${b}.`,0.25)},
-i=>{let a=2+i%6,b=2+i%7;return q('Уравнения',`Реши систему ${a}x+${b}y=${a*2+b*3}; ${b}x+${a}y=${b*2+a*3}. Найди x+y.`,5,`Пара x=2, y=3 удовлетворяет системе; сумма равна 5.`)},
-i=>{let a=2+i%6;return q('Уравнения',`Сколько действительных корней имеет x²+${a*a}=0?`,0,`Для действительных x квадрат неотрицателен, сумма с положительным числом нулю не равна.`)},
-i=>{let a=2+i%6;return q('Уравнения',`Реши log₃(x) + log₃(x−${a}) = 2. Найди положительный корень.`,(a+Math.sqrt(a*a+36))/2,`Объедини логарифмы: x(x−${a})=9. Положительный корень равен (${a}+√(${a*a}+36))/2.`,0.5)},
-i=>{let a=2+i%6;return q('Уравнения',`Реши x²−${a*a}=0 и найди разность большего и меньшего корня.`,2*a,`Корни ±${a}; разность равна 2·${a}.`)}
-]};
-const questions=topics.flatMap(topic=>builders[topic].flatMap((build,group)=>Array.from({length:10},(_,i)=>build(i+group*10))));
-const icons={'Алгебра':'✳','Функции':'⌁','Тригонометрия':'∿','Геометрия':'△','Вероятность':'◉','Последовательности':'↗','Уравнения':'＝'},$=s=>document.querySelector(s);
-const moduleMap=[{id:'M1',name:'Множества и неравенства',topics:['Алгебра'],missing:'Операции над множествами пока не представлены.',icon:'∩'},{id:'M2',name:'Функции',topics:['Функции','Тригонометрия','Последовательности'],missing:'Производные и их простые приложения пока не представлены.',icon:'ƒ'},{id:'M3',name:'Геометрия и алгебра',topics:['Геометрия','Алгебра','Уравнения'],missing:'Коники, векторы, комплексные числа и пространственная геометрия представлены не полностью.',icon:'△'},{id:'M4',name:'Вероятность и статистика',topics:['Вероятность'],missing:'Статистические характеристики и нормальное распределение пока не представлены.',icon:'◉'}];
-let deck=[],index=0,locked=false,examTimerId=null,questionTimerId=null,examSeconds=0,questionSeconds=75,questionOver=0,sessionCorrect=0,sessionAnswered=0,stats=JSON.parse(localStorage.getItem('cscaStats')||'{"done":0,"correct":0,"streak":0}'),wrong=JSON.parse(localStorage.getItem('cscaWrong')||'[]');
-function renderTopics(){const labels={'Алгебра':'✳','Уравнения':'＝','Функции':'⌁','Тригонометрия':'∿','Геометрия':'△','Вероятность':'◉','Последовательности':'↗','Неравенства':'≤'};$('#topics').innerHTML=moduleMap.map(m=>{const qs=questions.filter(x=>x.module===m.id);const subs=[...new Set(qs.map(x=>x.subtopic))];return `<section class="module-card"><button class="module-start" data-module="${m.name}"><span class="module-icon">${m.icon}</span><span><b>${m.name}</b><small>${qs.length} тренировочных вопросов</small></span><i>→</i></button><div class="subtopics">${subs.map(t=>`<button class="subtopic" data-module="${m.id}" data-subtopic="${t}">${labels[t]||'•'} ${t} <small>${qs.filter(x=>x.subtopic===t).length}</small></button>`).join('')}</div><small class="module-gap">${m.missing}</small></section>`}).join('');document.querySelectorAll('.module-start').forEach(b=>b.onclick=()=>start(questions.filter(x=>x.module===moduleMap.find(m=>m.name===b.dataset.module).id)));document.querySelectorAll('.subtopic[data-subtopic]').forEach(b=>b.onclick=()=>start(questions.filter(x=>x.module===b.dataset.module&&x.subtopic===b.dataset.subtopic)))}
-function start(list,timed=false){deck=[...list].sort(()=>Math.random()-.5);index=0;sessionCorrect=0;sessionAnswered=0;examSeconds=timed?3600:0;clearInterval(examTimerId);clearInterval(questionTimerId);$('#examTimer').classList.toggle('hidden',!timed);if(timed){paintExamTimer();examTimerId=setInterval(()=>{examSeconds--;paintExamTimer();if(examSeconds<=0)finish(true)},1000)}$('#topics').classList.add('hidden');document.querySelector('.modes').classList.add('hidden');document.querySelector('.topic-heading').classList.add('hidden');$('#syllabusNote').classList.add('hidden');$('#quiz').classList.remove('hidden');show()}
-function paintExamTimer(){const n=Math.max(0,examSeconds);$('#examTimer').textContent=`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;$('#examTimer').classList.toggle('urgent',n<=300)}
-function paintQuestionTimer(){const display=$('#qTimer');if(questionSeconds>0){display.textContent=`${String(Math.floor(questionSeconds/60)).padStart(2,'0')}:${String(questionSeconds%60).padStart(2,'0')}`;display.classList.remove('urgent')}else{display.textContent=`+${String(Math.floor(questionOver/60)).padStart(2,'0')}:${String(questionOver%60).padStart(2,'0')} · время вышло`;display.classList.add('urgent')}}
-function detailedSolution(item){const answer=item.options[item.answer];return `Задача: ${item.text}\n\nШаг 1. Выбери способ. ${solutionMethod[item.topic]}\n\nШаг 2. Примени его к числам из условия. ${item.explain||'Подставь данные в формулу из теории и выполни преобразования по шагам.'}\n\nШаг 3. Проверь ограничения и единицы. Убедись, что полученное значение допустимо и отвечает именно на вопрос задачи.\n\nОтвет: ${answer}.`}
-function show(){locked=false;clearInterval(questionTimerId);questionSeconds=75;questionOver=0;const item=deck[index];$('#qcount').textContent=`${index+1} / ${deck.length}`;$('#bar').style.width=`${index/deck.length*100}%`;$('#qtopic').textContent=item.topic.toUpperCase();$('#prompt').textContent=item.text;$('#theoryText').textContent=item.theory||theoryByTopic[item.topic]||'Вспомни определения и формулы темы. Разбей задачу на шаги и проверь допустимые значения.';$('.theory').open=false;$('#solution').classList.add('hidden');$('#solution').open=false;$('#solutionText').textContent='';$('#feedback').classList.add('hidden');$('#nextBtn').classList.add('hidden');$('#choices').innerHTML=item.options.map((x,i)=>`<button class="choice"><em>${'ABCD'[i]}</em>${x}</button>`).join('');document.querySelectorAll('.choice').forEach((b,i)=>b.onclick=()=>answer(i));paintQuestionTimer();questionTimerId=setInterval(()=>{if(questionSeconds>0)questionSeconds--;else questionOver++;paintQuestionTimer()},1000)}
-function answer(n){if(locked)return;locked=true;clearInterval(questionTimerId);const item=deck[index],correct=n===item.answer;document.querySelectorAll('.choice').forEach((b,i)=>{b.disabled=true;if(i===item.answer)b.classList.add('correct');if(i===n&&!correct)b.classList.add('wrong')});stats.done++;sessionAnswered++;if(correct){stats.correct++;sessionCorrect++}else if(!wrong.includes(item.text)){wrong.push(item.text);localStorage.setItem('cscaWrong',JSON.stringify(wrong));paintWrong()}localStorage.setItem('cscaStats',JSON.stringify(stats));paintStats();$('#feedback').innerHTML=correct?'<b>Верно!</b>':'<b>Неверно.</b> Теория осталась сверху. Ниже можно открыть пошаговое решение.';$('#feedback').classList.remove('hidden');if(correct){$('#solution').classList.add('hidden')}else{$('#solutionText').textContent=detailedSolution(item);$('#solution').classList.remove('hidden');$('.theory').open=true;$('#solution').open=false}$('#nextBtn').classList.remove('hidden');$('#bar').style.width=`${(index+1)/deck.length*100}%`}
-function finish(timeUp=false){clearInterval(examTimerId);clearInterval(questionTimerId);$('#examTimer').classList.add('hidden');$('#choices').innerHTML='';$('#prompt').textContent=timeUp?'Время экзамена вышло':'Тренировка завершена';$('#qtopic').textContent=`РЕЗУЛЬТАТ: ${sessionCorrect} правильных из ${sessionAnswered}`;$('.theory').open=false;$('#feedback').textContent=timeUp?'Время закончилось, экзамен завершён.':'Можно выбрать другой модуль или начать новую тренировку.';$('#feedback').classList.remove('hidden');$('#solution').classList.add('hidden');$('#nextBtn').classList.add('hidden');$('#bar').style.width='100%'}
-function showHome(){clearInterval(examTimerId);clearInterval(questionTimerId);$('#examTimer').classList.add('hidden');$('#quiz').classList.add('hidden');$('#topics').classList.remove('hidden');document.querySelector('.modes').classList.remove('hidden');document.querySelector('.topic-heading').classList.remove('hidden');$('#syllabusNote').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-function paintStats(){$('#done').textContent=stats.done;$('#accuracy').textContent=stats.done?`${Math.round(stats.correct/stats.done*100)}%`:'—';$('#streak').textContent=stats.streak}function paintWrong(){$('#wrongCount').textContent=wrong.length}
-$('#homeBtn').onclick=showHome;$('#randomBtn').onclick=()=>start(questions);$('#mockBtn').onclick=()=>start([...questions].sort(()=>Math.random()-.5).slice(0,48),true);$('#backBtn').onclick=showHome;$('#nextBtn').onclick=()=>{index++;if(index>=deck.length)finish();else show()};$('#wrongBtn').onclick=()=>alert(wrong.length?`В списке ошибок: ${wrong.length}\n${wrong.slice(-8).join('\n')}`:'Пока ошибок нет. Ошибочные ответы появятся здесь.');$('#statsBtn').onclick=()=>alert(`Решено: ${stats.done}\nТочность: ${stats.done?Math.round(stats.correct/stats.done*100)+'%':'пока нет данных'}`);paintWrong();paintStats();renderTopics();
+(() => {
+  'use strict';
+
+  const { modules, questions } = window.CSCA;
+  const byId = id => document.getElementById(id);
+  const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item]]));
+  const statsKey = 'cscaStats';
+  const mistakesKey = 'cscaWrong';
+  const examSize = 48;
+  const examDuration = 60 * 60 * 1000;
+  const questionDuration = examDuration / examSize;
+
+  const storedStats = load(statsKey) || {};
+  const stats = {
+    done: nonNegativeInt(storedStats.done),
+    correct: Math.min(nonNegativeInt(storedStats.correct), nonNegativeInt(storedStats.done)),
+    streak: nonNegativeInt(storedStats.streak),
+    lastDay: typeof storedStats.lastDay === 'string' ? storedStats.lastDay : ''
+  };
+  const storedErrors = load(mistakesKey);
+  const mistakes = new Set(Array.isArray(storedErrors) ? storedErrors.filter(value => typeof value === 'string') : []);
+  let active = null;
+  let clockInterval = null;
+  let choiceButtons = [];
+
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); }
+    catch { return null; }
+  }
+
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch { /* The current session stays usable if storage is unavailable. */ }
+  }
+
+  function nonNegativeInt(value) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  }
+
+  function create(tag, className = '', text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function fillList(container, lines) {
+    container.replaceChildren(...lines.map(line => create('li', '', line)));
+  }
+
+  function shuffle(items) {
+    const copy = items.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function renderTopics() {
+    const container = byId('topics');
+    for (const module of modules) {
+      const moduleQuestions = questions.filter(item => item.module === module.id);
+      const card = create('div', 'topic-card');
+      card.dataset.module = module.id;
+
+      const button = create('button', 'topic-start');
+      button.type = 'button';
+      const icon = create('span', 'topic-icon', module.icon);
+      icon.setAttribute('aria-hidden', 'true');
+      const label = create('span');
+      label.append(create('strong', 'topic-title', module.title), create('small', 'topic-size', moduleQuestions.length + ' задач'));
+      const arrow = create('span', 'topic-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      button.append(icon, label, arrow);
+      button.addEventListener('click', () => start(moduleQuestions, module.title));
+      card.append(button);
+
+      if (module.groups.length > 1) {
+        const groupList = create('div', 'subtopics');
+        for (const group of module.groups) {
+          const groupQuestions = moduleQuestions.filter(item => item.group === group.id);
+          const topic = create('button', 'subtopic');
+          topic.type = 'button';
+          topic.append(create('span', '', group.title), create('small', '', groupQuestions.length));
+          topic.addEventListener('click', () => start(groupQuestions, group.title));
+          groupList.append(topic);
+        }
+        card.append(groupList);
+      } else {
+        card.append(create('p', 'topic-description', module.description));
+      }
+
+      container.append(card);
+    }
+    byId('bankCount').textContent = questions.length;
+  }
+
+  function start(list, label, timed = false) {
+    if (!list.length) return;
+    stopClock();
+    active = {
+      deck: timed ? shuffle(list).slice(0, examSize) : shuffle(list),
+      label,
+      timed,
+      index: 0,
+      answered: 0,
+      correct: 0,
+      locked: false,
+      examDeadline: timed ? Date.now() + examDuration : null,
+      questionDeadline: 0
+    };
+
+    byId('homeView').hidden = true;
+    byId('statsBtn').hidden = true;
+    byId('practiceView').hidden = false;
+    byId('quiz').hidden = false;
+    byId('result').hidden = true;
+    byId('examClock').hidden = !timed;
+    byId('modeLabel').textContent = label;
+    document.querySelector('.shell').classList.add('is-practice');
+    showQuestion();
+    clockInterval = setInterval(updateClocks, 250);
+  }
+
+  function focusAtTop(element) {
+    window.scrollTo(0, 0);
+    element.focus({ preventScroll: true });
+  }
+
+  function showQuestion() {
+    const item = active.deck[active.index];
+    active.locked = false;
+    active.questionDeadline = Date.now() + questionDuration;
+    const finalQuestion = active.index === active.deck.length - 1;
+
+    byId('qcount').textContent = (active.index + 1) + ' / ' + active.deck.length;
+    byId('qtopic').textContent = item.lesson;
+    byId('prompt').textContent = item.prompt;
+    byId('theory').open = false;
+    byId('theoryTitle').textContent = item.lesson;
+    fillList(byId('theoryText'), item.theory);
+    byId('solution').open = false;
+    byId('solution').hidden = true;
+    byId('feedback').hidden = true;
+    byId('feedback').replaceChildren();
+    byId('nextBtn').hidden = true;
+    byId('nextLabel').textContent = finalQuestion ? 'Посмотреть результат' : 'Следующий вопрос';
+
+    choiceButtons = shuffle(item.options).map((value, index) => {
+      const button = create('button', 'choice');
+      button.type = 'button';
+      button.append(
+        create('span', 'choice-key', 'ABCD'[index]),
+        create('span', 'choice-value', value),
+        create('span', 'choice-result')
+      );
+      button.addEventListener('click', () => answer(button, value, item));
+      return button;
+    });
+    byId('choices').replaceChildren(...choiceButtons);
+    paintProgress();
+    updateClocks();
+    if (active) focusAtTop(byId('prompt'));
+  }
+
+  function answer(selected, value, item) {
+    if (!active || active.locked) return;
+    updateClocks();
+    if (!active) return;
+
+    active.locked = true;
+    active.answered++;
+    const correct = value === item.answer;
+    for (const button of choiceButtons) button.disabled = true;
+    showChoiceResult(selected, correct);
+    if (correct) {
+      active.correct++;
+      stats.correct++;
+    } else {
+      rememberMistake(item);
+      fillList(byId('solutionText'), item.solution);
+      byId('solutionAnswer').textContent = 'Ответ — ' + item.answer;
+      byId('solution').hidden = false;
+    }
+
+    stats.done++;
+    recordActiveDay();
+    save(statsKey, stats);
+    paintStats();
+
+    const feedback = byId('feedback');
+    feedback.classList.toggle('is-wrong', !correct);
+    feedback.hidden = false;
+    feedback.append(create('strong', '', correct ? 'Верно!' : 'Неверно.'));
+    if (!correct) feedback.append(' Ниже можно посмотреть ход решения.');
+    byId('nextBtn').hidden = false;
+    if (active.answered === active.deck.length) active.examDeadline = null;
+    paintProgress();
+  }
+
+  function showChoiceResult(button, correct) {
+    button.classList.add(correct ? 'is-correct' : 'is-wrong');
+    const status = button.querySelector('.choice-result');
+    status.textContent = correct ? '✓' : '×';
+    status.setAttribute('aria-hidden', 'true');
+  }
+
+  function paintProgress() {
+    const total = active.deck.length;
+    const progress = byId('progress');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', total);
+    progress.setAttribute('aria-valuenow', active.answered);
+    progress.setAttribute('aria-valuetext', active.answered + ' из ' + total);
+    byId('bar').style.width = (100 * active.answered / total) + '%';
+  }
+
+  function clockLabel(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    return String(minutes).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  function paintClock(badgeId, timeId, value, urgent) {
+    const time = byId(timeId);
+    if (time.textContent !== value) time.textContent = value;
+    byId(badgeId).classList.toggle('is-urgent', urgent);
+  }
+
+  function updateClocks() {
+    if (!active) return;
+    const now = Date.now();
+    if (active.examDeadline !== null) {
+      const left = Math.max(0, Math.ceil((active.examDeadline - now) / 1000));
+      paintClock('examClock', 'examTimer', clockLabel(left), left <= 300);
+      if (left === 0) {
+        finish(true);
+        return;
+      }
+    }
+
+    if (active.locked) return;
+    const remaining = active.questionDeadline - now;
+    const overtime = remaining <= 0;
+    const seconds = overtime ? Math.floor(-remaining / 1000) : Math.ceil(remaining / 1000);
+    const label = overtime ? 'Сверх темпа' : 'Темп';
+    if (byId('qTimerLabel').textContent !== label) byId('qTimerLabel').textContent = label;
+    paintClock('questionClock', 'qTimer', (overtime ? '+' : '') + clockLabel(seconds), overtime);
+  }
+
+  function stopClock() {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
+
+  function finish(timeUp = false) {
+    const { answered, correct, deck, timed } = active;
+    active = null;
+    stopClock();
+    byId('examClock').hidden = true;
+    byId('quiz').hidden = true;
+    byId('result').hidden = false;
+    byId('resultTitle').textContent = timeUp ? 'Время пробника вышло' : 'Тренировка завершена';
+    byId('resultDescription').textContent = timed
+      ? 'Правильных ответов ' + correct + ' из ' + deck.length + '.'
+      : 'Правильных ответов ' + correct + ' из ' + answered + '.';
+    byId('resultCorrect').textContent = correct;
+    byId('resultAnswered').textContent = answered;
+    byId('resultSkipped').textContent = deck.length - answered;
+    focusAtTop(byId('resultTitle'));
+  }
+
+  function home() {
+    active = null;
+    stopClock();
+    document.querySelector('.shell').classList.remove('is-practice');
+    byId('examClock').hidden = true;
+    byId('practiceView').hidden = true;
+    byId('homeView').hidden = false;
+    byId('statsBtn').hidden = false;
+    paintStats();
+    focusAtTop(byId('homeTitle'));
+  }
+
+  function next() {
+    updateClocks();
+    if (!active || !active.locked) return;
+    active.index++;
+    if (active.index === active.deck.length) finish();
+    else showQuestion();
+  }
+
+  function localDay(offset = 0) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
+  }
+
+  function recordActiveDay() {
+    const today = localDay();
+    if (stats.lastDay === today) return;
+    stats.streak = stats.lastDay === localDay(-1) ? stats.streak + 1 : 1;
+    stats.lastDay = today;
+  }
+
+  function getMistakeLists() {
+    const current = new Map();
+    const archived = [];
+    for (const key of mistakes) {
+      const item = questionLookup.get(key);
+      if (item) current.set(item.id, item);
+      else archived.push(key);
+    }
+    return { current: Array.from(current.values()).reverse(), archived: archived.reverse() };
+  }
+
+  function rememberMistake(item) {
+    if (mistakes.has(item.id)) return;
+    mistakes.add(item.id);
+    save(mistakesKey, Array.from(mistakes));
+  }
+
+  function paintStats() {
+    byId('done').textContent = stats.done;
+    byId('accuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
+    const streak = stats.lastDay === localDay() || stats.lastDay === localDay(-1) ? stats.streak : 0;
+    byId('streak').textContent = streak;
+    const lists = getMistakeLists();
+    byId('wrongCount').textContent = lists.current.length + lists.archived.length;
+  }
+
+  function showMistakes() {
+    const { current, archived } = getMistakeLists();
+    byId('mistakesEmpty').hidden = current.length + archived.length > 0;
+    byId('practiceMistakes').hidden = current.length === 0;
+    fillList(byId('mistakesList'), current.map(item => item.prompt));
+    byId('legacyMistakes').open = false;
+    byId('legacyMistakes').hidden = archived.length === 0;
+    fillList(byId('legacyList'), archived);
+    byId('mistakesDialog').showModal();
+  }
+
+  function drawHeroGraph() {
+    const canvas = byId('heroGraph');
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const { width, height } = canvas;
+    const originX = 288;
+    const originY = 279;
+    const scaleX = 59;
+    const scaleY = 30;
+
+    context.lineWidth = 1;
+    context.strokeStyle = '#d7b6ff23';
+    context.beginPath();
+    for (let x = originX % scaleX; x < width; x += scaleX) {
+      context.moveTo(x, 0);
+      context.lineTo(x, height);
+    }
+    for (let y = originY % scaleY; y < height; y += scaleY) {
+      context.moveTo(0, y);
+      context.lineTo(width, y);
+    }
+    context.stroke();
+
+    context.strokeStyle = '#d7b6ff60';
+    context.beginPath();
+    context.moveTo(0, originY);
+    context.lineTo(width, originY);
+    context.moveTo(originX, height);
+    context.lineTo(originX, 0);
+    context.stroke();
+
+    const curve = context.createLinearGradient(98, 0, 460, height);
+    curve.addColorStop(0, '#ab93f8');
+    curve.addColorStop(0.55, '#f2d5ff');
+    curve.addColorStop(1, '#be9ff7');
+    context.strokeStyle = curve;
+    context.lineWidth = 4;
+    context.lineCap = 'round';
+    context.shadowColor = '#cf9fff70';
+    context.shadowBlur = 17;
+    context.beginPath();
+    for (let x = -3.2; x <= 3.2; x += 0.035) {
+      context.lineTo(originX + x * scaleX, originY - x * x * scaleY);
+    }
+    context.stroke();
+    context.shadowBlur = 0;
+
+    for (const x of [-2, 0, 2]) {
+      context.fillStyle = '#f1daff';
+      context.beginPath();
+      context.arc(originX + x * scaleX, originY - x * x * scaleY, 5, 0, 2 * Math.PI);
+      context.fill();
+    }
+  }
+
+  byId('homeBtn').addEventListener('click', home);
+  byId('backBtn').addEventListener('click', home);
+  byId('resultHome').addEventListener('click', home);
+  byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика'));
+  byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true));
+  byId('nextBtn').addEventListener('click', next);
+  byId('wrongBtn').addEventListener('click', showMistakes);
+  byId('practiceMistakes').addEventListener('click', () => {
+    byId('mistakesDialog').close();
+    start(getMistakeLists().current, 'Работа над ошибками');
+  });
+  byId('statsBtn').addEventListener('click', () => {
+    const panel = byId('progressPanel');
+    panel.focus();
+    panel.scrollIntoView({ block: 'center' });
+  });
+  document.addEventListener('visibilitychange', updateClocks);
+
+  renderTopics();
+  paintStats();
+  drawHeroGraph();
+})();

@@ -3,38 +3,169 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#111019">
+  <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
-  <title>CSCA · Тренировка математики</title>
+  <link rel="manifest" href="manifest.json?v=2">
+  <link rel="stylesheet" href="style.css?v=2">
+  <title>CSCA · Математика</title>
+  <script defer src="questions.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
-  <main class="app">
-    <header class="top"><button class="brand home-brand" id="homeBtn" aria-label="На главный экран"><div class="mark">中</div><div><div class="eyebrow">ПОДГОТОВКА К ПОСТУПЛЕНИЮ</div><h1>CSCA<span>·</span></h1></div></button><div class="top-actions"><span id="examTimer" class="exam-timer hidden">60:00</span><button class="icon-btn" id="statsBtn" aria-label="Статистика">↗</button></div></header>
-    <section class="welcome"><div class="welcome-copy"><div class="eyebrow light">ТВОЙ ПЛАН НА СЕГОДНЯ</div><h2>Маленький шаг.<br>Большой результат.</h2><p>Математика · тренировка по темам</p></div><div class="orbit"><div>数<br><small>MATH</small></div></div></section>
-    <section class="section-heading"><div><div class="eyebrow">ТРЕНИРОВКА</div><h2>Выбери режим</h2></div></section>
-    <section class="modes"><button id="randomBtn"><span>⤨</span><b>Случайная практика</b><small>Все 700 вопросов · в случайном порядке</small></button><button id="mockBtn"><span>◷</span><b>Пробный экзамен</b><small>48 вопросов · 60 минут</small></button></section>
-    <section class="section-heading topic-heading"><div><div class="eyebrow">КОРОТКАЯ ПРАКТИКА</div><h2>Выбери тему</h2></div></section>
-    <section class="syllabus-note" id="syllabusNote"><strong>Ориентир — программа CSCA</strong><p>В ней 4 модуля: множества и неравенства; функции; геометрия и алгебра; вероятность и статистика. Текущий банк ещё не покрывает все подтемы программы. <a href="review-sources.md">Посмотреть обзор тренажёров и карту тем</a></p></section>
-    <section class="topics" id="topics"></section>
-    <section class="question-card hidden" id="quiz">
-      <div class="qtop"><button class="back" id="backBtn">← Назад</button><span id="qTimer" class="timer">01:15</span><span id="qcount"></span></div>
-      <div class="progress"><i id="bar"></i></div>
-      <div class="qtopic" id="qtopic"></div><h2 id="prompt"></h2>
-      <details class="theory"><summary>Сначала теория по теме</summary><div id="theoryText"></div></details>
-      <div class="choices" id="choices"></div>
-      <div class="feedback hidden" id="feedback"></div>
-      <details class="solution hidden" id="solution"><summary>Посмотреть подробное решение</summary><div id="solutionText"></div></details>
-      <button class="next hidden" id="nextBtn">Следующий вопрос <span>→</span></button>
-    </section>
-    <section class="stats-row"><div><strong id="done">0</strong><span>решено</span></div><div><strong id="accuracy">—</strong><span>точность</span></div><div><strong id="streak">0</strong><span>дней подряд</span></div></section>
-    <section class="official"><div class="doc-icon">↗</div><div><strong>Официальный образец CSCA</strong><span>Открой оригинальные материалы экзамена</span></div><a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener" aria-label="Открыть официальный образец">↗</a></section>
-    <section class="source-pack"><div class="eyebrow">ЕЩЁ МАТЕРИАЛЫ</div><h3>Задачники и разборы по математике</h3><p>Открытая подборка SICYES: упражнения и ответы по темам от множеств и неравенств до вероятности, производных и комплексных чисел.</p><a href="https://github.com/sicyes-studyinchina/csca.school/tree/main/CSCA-Mathematics" target="_blank" rel="noopener">Открыть подборку на GitHub <span>↗</span></a><small>Источник разрешает личное обучение; коммерческое использование запрещено. Материалы подборки не считаются официальными экзаменационными вопросами.</small></section>
-    <button class="wrongbook" id="wrongBtn">▤ Мои ошибки <span id="wrongCount">0</span></button>
-    <footer>Авторские тренировочные задания по программе CSCA<br><span>Официальный образец принадлежит CSC</span></footer>
-  </main>
-  <script src="app.js"></script>
+  <div class="shell">
+    <header class="topbar">
+      <button class="brand" type="button" id="homeBtn" aria-label="На главную CSCA">
+        <span class="brand-mark" aria-hidden="true">∑</span>
+        <span class="brand-name">CSCA <small>Математика</small></span>
+      </button>
+      <button class="quiet-button progress-link" type="button" id="statsBtn">
+        <span class="activity-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        Мой прогресс
+      </button>
+    </header>
+
+    <main>
+      <div id="homeView">
+        <section class="hero" aria-labelledby="homeTitle">
+          <div class="hero-copy">
+            <p class="kicker"><span></span> Подготовка к экзамену</p>
+            <h1 id="homeTitle" tabindex="-1">Математика <em>CSCA</em></h1>
+            <p class="hero-description">Решай задачи по темам и разбирай ошибки шаг за шагом.</p>
+            <p class="hero-meta"><strong id="bankCount">700</strong> задач <span aria-hidden="true">·</span> 4 раздела программы</p>
+          </div>
+          <div class="hero-plot" aria-hidden="true">
+            <canvas id="heroGraph" width="600" height="360"></canvas>
+            <span class="plot-formula">y = x²</span>
+          </div>
+        </section>
+
+        <section class="mode-section" aria-labelledby="modeTitle">
+          <h2 class="section-title" id="modeTitle">Режим тренировки</h2>
+          <div class="mode-grid">
+            <button type="button" class="mode-card mode-random" id="randomBtn">
+              <span class="mode-icon" aria-hidden="true">⤨</span>
+              <span class="mode-copy"><strong>Случайная практика</strong><small>Все задачи вперемешку</small></span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="mode-card mode-mock" id="mockBtn">
+              <span class="mode-icon" aria-hidden="true"><i class="clock-icon"></i></span>
+              <span class="mode-copy"><strong>Пробный экзамен</strong><small>48 вопросов · 60 мин</small></span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+
+        <div class="dashboard">
+          <section aria-labelledby="topicsTitle" class="topic-section">
+            <h2 class="section-title" id="topicsTitle">Практика по темам</h2>
+            <div class="topic-grid" id="topics"></div>
+          </section>
+
+          <aside class="dashboard-side">
+            <section id="progressPanel" class="panel" tabindex="-1" aria-labelledby="progressTitle">
+              <h2 id="progressTitle" class="section-title">Мой прогресс</h2>
+              <dl class="stats">
+                <div><dt>Ответов</dt><dd id="done">0</dd></div>
+                <div><dt>Точность</dt><dd id="accuracy">—</dd></div>
+                <div><dt>Дней подряд</dt><dd id="streak">0</dd></div>
+              </dl>
+              <button type="button" class="row-button" id="wrongBtn">
+                <span>Мои ошибки</span><strong id="wrongCount">0</strong><span aria-hidden="true">→</span>
+              </button>
+            </section>
+
+            <section class="panel resource-panel" aria-labelledby="resourcesTitle">
+              <h2 id="resourcesTitle" class="section-title">Материалы</h2>
+              <a class="resource-link" href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener">
+                <span><strong>Официальный образец CSCA</strong><small>PDF от организатора</small></span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a class="resource-link" href="https://github.com/sicyes-studyinchina/csca.school/tree/main/CSCA-Mathematics" target="_blank" rel="noopener">
+                <span><strong>Подборка SICYES</strong><small>Задачники для личной подготовки</small></span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </section>
+          </aside>
+        </div>
+
+        <footer>Авторский тренажёр по программе CSCA</footer>
+      </div>
+
+      <section id="practiceView" class="practice" aria-label="Тренировка" hidden>
+        <div class="practice-top">
+          <button type="button" class="quiet-button back-button" id="backBtn"><span aria-hidden="true">←</span> На главную</button>
+          <div id="examClock" class="exam-clock" hidden>
+            <span>Время пробника</span>
+            <strong id="examTimer" role="timer" aria-label="Время пробника">60:00</strong>
+          </div>
+        </div>
+
+        <article class="question-card" id="quiz">
+          <div class="question-meter">
+            <span id="modeLabel"></span>
+            <span id="qcount"></span>
+          </div>
+          <div class="progress-track" id="progress" role="progressbar" aria-label="Прогресс тренировки">
+            <span id="bar"></span>
+          </div>
+
+          <div class="question-top">
+            <p id="qtopic" class="question-topic"></p>
+            <p class="question-clock" id="questionClock">
+              <span id="qTimerLabel">Темп</span>
+              <strong id="qTimer" role="timer" aria-label="Темп на вопрос">01:15</strong>
+            </p>
+          </div>
+          <h1 id="prompt" tabindex="-1"></h1>
+
+          <details class="disclosure theory" id="theory">
+            <summary><span class="disclosure-icon" aria-hidden="true">ƒ</span> Сначала теория по теме</summary>
+            <div class="disclosure-body"><h2 id="theoryTitle"></h2><ol id="theoryText"></ol></div>
+          </details>
+
+          <div class="choices" id="choices" role="group" aria-label="Варианты ответа"></div>
+          <p class="feedback" id="feedback" role="status" hidden></p>
+
+          <details class="disclosure solution" id="solution" hidden>
+            <summary><span class="disclosure-icon" aria-hidden="true">↳</span> Посмотреть решение</summary>
+            <div class="disclosure-body"><ol id="solutionText"></ol><p id="solutionAnswer"></p></div>
+          </details>
+
+          <button type="button" class="primary-button next-button" id="nextBtn" hidden>
+            <span id="nextLabel">Следующий вопрос</span><span aria-hidden="true">→</span>
+          </button>
+        </article>
+
+        <article class="result-card" id="result" hidden>
+          <p class="kicker"><span></span> Результат</p>
+          <h1 id="resultTitle" tabindex="-1">Тренировка завершена</h1>
+          <p id="resultDescription"></p>
+          <dl class="stats result-stats">
+            <div><dt>Верно</dt><dd id="resultCorrect"></dd></div>
+            <div><dt>Ответов</dt><dd id="resultAnswered"></dd></div>
+            <div><dt>Пропущено</dt><dd id="resultSkipped"></dd></div>
+          </dl>
+          <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>
+        </article>
+      </section>
+      <noscript><p class="noscript">Для запуска тренажёра включи JavaScript в браузере.</p></noscript>
+    </main>
+  </div>
+
+  <dialog id="mistakesDialog" aria-labelledby="mistakesTitle">
+    <div class="dialog-heading">
+      <h2 id="mistakesTitle">Мои ошибки</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <p id="mistakesEmpty" class="dialog-note">Здесь будут задания, в которых ты ошибся.</p>
+    <button type="button" class="primary-button" id="practiceMistakes" hidden>Повторить задания <span aria-hidden="true">→</span></button>
+    <ul class="mistakes-list" id="mistakesList"></ul>
+    <details class="legacy-mistakes" id="legacyMistakes" hidden>
+      <summary>Задания из прошлой версии</summary>
+      <ul class="mistakes-list" id="legacyList"></ul>
+    </details>
+  </dialog>
 </body>
 </html>
