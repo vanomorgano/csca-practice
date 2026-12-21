@@ -423,7 +423,9 @@
     wordSession = null;
     stopClock();
     const requestedCount = Number.isSafeInteger(options.count) ? options.count : (timed ? examSize : list.length);
-    const deck = shuffle(list).slice(0, Math.max(1, Math.min(requestedCount, list.length)));
+    const deck = options.balancedModules
+      ? window.CSCA.createBalancedMockDeck()
+      : shuffle(list).slice(0, Math.max(1, Math.min(requestedCount, list.length)));
     const durationMs = Number.isFinite(options.durationMinutes)
       ? options.durationMinutes * 60 * 1000
       : (timed ? examDuration : 0);
@@ -1168,7 +1170,7 @@
   byId('backBtn').addEventListener('click', returnToOrigin);
   byId('resultHome').addEventListener('click', home);
   byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
-  byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true, 'home'));
+  byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен · сбалансированный авторский вариант', true, 'home', { balancedModules: true }));
   byId('customBtn').addEventListener('click', () => byId('customPracticeDialog').showModal());
   byId('selectAllTopics').addEventListener('click', () => {
     document.querySelectorAll('input[name="customTopic"]').forEach(input => { input.checked = true; });

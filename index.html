@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=18">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="manifest" href="manifest.json?v=19">
+  <link rel="stylesheet" href="style.css?v=19">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=18"></script>
-  <script defer src="vocabulary.js?v=18"></script>
-  <script defer src="app.js?v=18"></script>
+  <script defer src="questions.js?v=19"></script>
+  <script defer src="vocabulary.js?v=19"></script>
+  <script defer src="app.js?v=19"></script>
 </head>
 <body>
   <div class="shell">
@@ -49,7 +49,7 @@
             <p class="kicker"><span></span> CSCA · MATH</p>
             <h1 id="homeTitle" tabindex="-1">Математика <em>CSCA</em></h1>
             <p class="hero-description">Подготовка по темам, практика и пробный экзамен в одном месте.</p>
-            <p class="hero-meta"><strong id="bankCount">750</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
+            <p class="hero-meta"><strong id="bankCount">890</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
           </div>
           <div class="hero-plot" aria-hidden="true">
             <canvas id="heroGraph" width="600" height="360"></canvas>
@@ -65,7 +65,7 @@
           <div class="mode-grid">
             <button type="button" class="mode-card mode-random" id="randomBtn">
               <span class="mode-icon" aria-hidden="true">⤨</span>
-              <span class="mode-copy"><strong>Случайная практика</strong><small>Весь банк · <span id="randomCount">750</span> задач</small></span>
+              <span class="mode-copy"><strong>Случайная практика</strong><small>Весь банк · <span id="randomCount">890</span> задач</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
             <button type="button" class="mode-card mode-custom" id="customBtn">
@@ -110,7 +110,7 @@
               <p class="exam-feature-kicker">ПОЛНЫЙ ФОРМАТ CSCA</p>
             </div>
             <h2 id="examHomeTitle">Пробный экзамен</h2>
-            <p class="exam-feature-description">Полная тренировка по всем темам математики. Проверь знания и темп перед экзаменом.</p>
+            <p class="exam-feature-description">48 вопросов за 60 минут. В этом авторском варианте по 12 случайных вопросов из каждого раздела; официальные доли тем не опубликованы.</p>
             <div class="exam-specs"><span><strong>48</strong><small>вопросов</small></span><span><strong>60</strong><small>минут всего</small></span><span><strong>75</strong><small>секунд на вопрос</small></span></div>
             <button type="button" class="primary-button" id="mockBtn">Начать полную тренировку <span aria-hidden="true">→</span></button>
             <a class="home-exam-resource" href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener">Официальный образец CSCA <span aria-hidden="true">↗</span></a>
@@ -126,7 +126,7 @@
         </header>
         <div class="subject-card">
           <span class="subject-icon" aria-hidden="true">∑</span>
-          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">750</span> заданий</small></span>
+          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">890</span> заданий</small></span>
           <span class="subject-pill">CSCA</span>
         </div>
         <div class="topic-list" id="topics"></div>
@@ -399,7 +399,7 @@
     <fieldset id="customTopicChoices" class="custom-topic-choices"><legend>Темы</legend></fieldset>
     <div class="custom-settings">
       <label class="custom-difficulty-setting">Сложность<select id="customDifficulty"><option value="any">Любая</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select><small id="customDifficultyNote">Будут доступны варианты всех уровней для выбранных тем.</small></label>
-      <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="750" step="1" value="20" inputmode="numeric"></label>
+      <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="890" step="1" value="20" inputmode="numeric"></label>
       <label>Общий таймер<select id="customDuration"><option value="0">Без ограничения</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">60 минут</option></select></label>
     </div>
     <button type="button" class="primary-button" id="startCustomBtn">Начать тренировку <span aria-hidden="true">→</span></button>

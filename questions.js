@@ -156,7 +156,21 @@
     'Среднее по таблице частот': p => translatedPrompt(p, /^Частоты значений (.+?), (.+?) и (.+?) равны соответственно (.+?), (.+?) и (.+?)\. Чему равно среднее арифметическое\?$/, (a, b, c, fa, fb, fc) => `The frequencies of the values ${a}, ${b}, and ${c} are ${fa}, ${fb}, and ${fc}, respectively. What is the arithmetic mean?`, 'Среднее по таблице частот'),
     'Дисперсия набора данных': p => translatedPrompt(p, /^Найди дисперсию трёх чисел (.+?), (.+?), (.+?), если сумма квадратов отклонений делится на (.+?)\.$$/, (a, b, c, count) => `Find the variance of the three numbers ${a}, ${b}, and ${c}, using the sum of squared deviations divided by ${count}.`, 'Дисперсия набора данных'),
     'Симметрия нормального распределения': p => translatedPrompt(p, /^X имеет нормальное распределение со средним (.+?)\. Известно, что (.+?)\. Найди (.+?)\.$$/, (mean, given, probability) => `X has a normal distribution with mean ${mean}. Given that ${given}, find ${probability}.`, 'Симметрия нормального распределения'),
-    'Стандартизация нормального распределения': p => translatedPrompt(p, /^X имеет нормальное распределение со средним (.+?) и дисперсией (.+?)\. Как выразить (.+?) через стандартную нормальную величину Z\?$/, (mean, variance, probability) => `X has a normal distribution with mean ${mean} and variance ${variance}. How can ${probability} be expressed using the standard normal variable Z?`, 'Стандартизация нормального распределения')
+    'Стандартизация нормального распределения': p => translatedPrompt(p, /^X имеет нормальное распределение со средним (.+?) и дисперсией (.+?)\. Как выразить (.+?) через стандартную нормальную величину Z\?$/, (mean, variance, probability) => `X has a normal distribution with mean ${mean} and variance ${variance}. How can ${probability} be expressed using the standard normal variable Z?`, 'Стандартизация нормального распределения'),
+    'Количество элементов объединения': p => translatedPrompt(p, /^Для конечных множеств A и B известно, что \|A\| = (.+?), \|B\| = (.+?), \|A ∩ B\| = (.+?)\. Найди \|A ∪ B\|\.$/, (a, b, common) => `For finite sets A and B, |A| = ${a}, |B| = ${b}, and |A ∩ B| = ${common}. Find |A ∪ B|.`, 'Количество элементов объединения'),
+    'Минимальное целое решение показательного неравенства': p => translatedPrompt(p, /^Найди наименьшее целое x, удовлетворяющее неравенству (.+?)\.$/, inequality => `Find the least integer x that satisfies the inequality ${inequality}.`, 'Минимальное целое решение показательного неравенства'),
+    'Составная функция по формулам': p => translatedPrompt(p, /^Для функций f\(x\) = (.+?) и g\(x\) = (.+?) найди f\(g\((.+?)\)\)\.$/, (f, g, value) => `For the functions f(x) = ${f} and g(x) = ${g}, find f(g(${value})).`, 'Составная функция по формулам'),
+    'Производная многочлена в точке': p => translatedPrompt(p, /^Найди производную функции (.+?) в точке x = (.+?)\.$/, (functionDefinition, x) => `Find the derivative of ${functionDefinition} at x = ${x}.`, 'Производная многочлена в точке'),
+    'Производная степенной функции как функция': p => translatedPrompt(p, /^Найди производную функции (.+?) при x > 0\.$/, functionDefinition => `Find the derivative function of ${functionDefinition} for x > 0.`, 'Производная степенной функции как функция'),
+    'Тригонометрическое тождество с дополнительным углом': p => translatedPrompt(p, /^Если (.+?), вычисли (.+?)\.$/, (given, expression) => `Given that ${given}, evaluate ${expression}.`, 'Тригонометрическое тождество с дополнительным углом'),
+    'Пятый член арифметической прогрессии': p => translatedPrompt(p, /^В арифметической прогрессии a₁ = (.+?) и d = (.+?)\. Найди a₅\.$/, (first, difference) => `An arithmetic sequence has a₁ = ${first} and common difference d = ${difference}. Find a₅.`, 'Пятый член арифметической прогрессии'),
+    'Расстояние от точки до плоскости yz': p => translatedPrompt(p, /^Найди расстояние от точки P\((.+?)\) до плоскости yz\.$/, point => `Find the distance from point P(${point}) to the yz-plane.`, 'Расстояние от точки до плоскости yz'),
+    'Действительная часть сопряжённого числа': p => translatedPrompt(p, /^Если z = (.+?), чему равна действительная часть z̄\?$/, value => `If z = ${value}, what is the real part of z̄?`, 'Действительная часть сопряжённого числа'),
+    'Длина вектора по координатам': p => translatedPrompt(p, /^Найди длину вектора a = \((.+?)\)\.$/, coordinates => `Find the magnitude of vector a = (${coordinates}).`, 'Длина вектора по координатам'),
+    'Объём цилиндра': p => translatedPrompt(p, /^Цилиндр имеет радиус 2 и высоту (.+?)\. Найди объём\.$/, height => `A cylinder has radius 2 and height ${height}. Find its volume.`, 'Объём цилиндра'),
+    'Уравнение окружности по центру и радиусу': p => translatedPrompt(p, /^Окружность имеет центр (.+?) и радиус 3\. Запиши её уравнение\.$/, center => `A circle has centre ${center} and radius 3. Write its equation.`, 'Уравнение окружности по центру и радиусу'),
+    'Больший корень квадратного уравнения': p => translatedPrompt(p, /^Найди больший корень уравнения (.+?)\.$/, equation => `Find the greater root of the equation ${equation}.`, 'Больший корень квадратного уравнения'),
+    'Медиана набора данных': p => translatedPrompt(p, /^Набор данных состоит из чисел (.+?)\. Найди медиану\.$/, values => `A data set consists of the values ${values}. Find its median.`, 'Медиана набора данных')
   };
 
   const lesson = (title, theory, build) => ({ title, theory, build });
@@ -237,7 +251,21 @@
     'Среднее по таблице частот': 'probability',
     'Дисперсия набора данных': 'probability',
     'Симметрия нормального распределения': 'probability',
-    'Стандартизация нормального распределения': 'probability'
+    'Стандартизация нормального распределения': 'probability',
+    'Количество элементов объединения': 'sets',
+    'Минимальное целое решение показательного неравенства': 'inequalities',
+    'Составная функция по формулам': 'elementary-functions',
+    'Производная многочлена в точке': 'calculus',
+    'Производная степенной функции как функция': 'calculus',
+    'Тригонометрическое тождество с дополнительным углом': 'trig',
+    'Пятый член арифметической прогрессии': 'sequences',
+    'Расстояние от точки до плоскости yz': 'space-coordinates',
+    'Действительная часть сопряжённого числа': 'complex-numbers',
+    'Длина вектора по координатам': 'vectors',
+    'Объём цилиндра': 'solid-geometry',
+    'Уравнение окружности по центру и радиусу': 'analytic-geometry',
+    'Больший корень квадратного уравнения': 'algebra',
+    'Медиана набора данных': 'probability'
   };
 
   families.sets = [
@@ -968,7 +996,7 @@
       'Расстояние от P(x; y; z) до плоскости xy равно |z|.'
     ], v => {
       const x = v + 1;
-      const y = 2 * v - 3;
+      const y = 3 * v - 4;
       const z = 4 * v + 1;
       return question(`Найди расстояние от точки P${point3(x, y, z)} до плоскости xy.`,
         z, [Math.abs(x), Math.abs(y), z + 1], [
@@ -1396,6 +1424,208 @@
     })
   ];
 
+  families.additional = [
+    lesson('Количество элементов объединения', [
+      'Для конечных множеств используй |A ∪ B| = |A| + |B| − |A ∩ B|.',
+      'Сложи размеры A и B, затем один раз вычти элементы, общие для обоих множеств.',
+      'Проверь границы: объединение не меньше каждого множества и не больше их суммы.'
+    ], v => {
+      const a = v + 3;
+      const b = v + 5;
+      const common = v + 1;
+      const union = a + b - common;
+      return question(`Для конечных множеств A и B известно, что |A| = ${a}, |B| = ${b}, |A ∩ B| = ${common}. Найди |A ∪ B|.`,
+        union, [a + b, union - 2, a], [
+          `Используем формулу включений и исключений: |A ∪ B| = |A| + |B| − |A ∩ B|.`,
+          `Подставляем числа: ${a} + ${b} − ${common} = ${union}.`,
+          `Общие ${common} элементов вычитаются один раз, поэтому |A ∪ B| = ${union}.`
+        ]);
+    }),
+    lesson('Минимальное целое решение показательного неравенства', [
+      'Сначала проверь основание степени: при основании больше 1 функция возрастает.',
+      'При одинаковом основании больше 1 сравни показатели.',
+      'Реши полученное линейное неравенство и выбери наименьшее целое число, удовлетворяющее ему.'
+    ], v => {
+      const least = v + 2;
+      const inequality = `3^(x − ${v}) ≥ 9`;
+      return question(`Найди наименьшее целое x, удовлетворяющее неравенству ${inequality}.`,
+        least, [least - 1, least + 1, least + 2], [
+          'Основание 3 больше 1, поэтому при сравнении степеней знак неравенства сохраняется.',
+          `Так как 9 = 3², получаем x − ${v} ≥ 2, то есть x ≥ ${least}.`,
+          `Наименьшее целое число, которое подходит, — ${least}.`
+        ]);
+    }),
+    lesson('Составная функция по формулам', [
+      'В выражении f(g(3)) сначала вычисли значение внутренней функции g(3).',
+      'Подставь результат вместо x во внешнюю функцию f(x).',
+      'Не меняй порядок: сначала внутренняя функция, затем внешняя.'
+    ], v => {
+      const answer = v + 5;
+      return question(`Для функций f(x) = x + ${v} и g(x) = 2x − 1 найди f(g(3)).`,
+        answer, [v + 4, v + 6, 2 * v + 7], [
+          'Сначала вычисляем внутреннюю функцию: g(3) = 2 · 3 − 1 = 5.',
+          `Теперь подставляем 5 во внешнюю функцию: f(5) = 5 + ${v}.`,
+          `Следовательно, f(g(3)) = ${answer}.`
+        ]);
+    }),
+    lesson('Производная многочлена в точке', [
+      'Применяй правило степени: (xⁿ)′ = n·xⁿ⁻¹; производная постоянного числа равна 0.',
+      'Дифференцируй каждое слагаемое отдельно и сохрани знаки и множители.',
+      'Подставь указанное значение x только после нахождения производной.'
+    ], v => {
+      const answer = 12 - 3 * v;
+      return question(`Найди производную функции f(x) = x³ − ${3 * v}x + 2 в точке x = 2.`,
+        answer, [12 + 3 * v, answer + 1, 3 * v - 10], [
+          `Производная x³ равна 3x², производная −${3 * v}x равна −${3 * v}, а производная 2 равна 0.`,
+          `Получаем f′(x) = 3x² − ${3 * v}.`,
+          `Подставляем x = 2: f′(2) = 3 · 2² − ${3 * v} = ${num(answer)}.`
+        ]);
+    }),
+    lesson('Производная степенной функции как функция', [
+      'Для положительных x степенную функцию xʳ можно дифференцировать по правилу (xʳ)′ = r·xʳ⁻¹.',
+      'Если показатель r — дробь, сначала умножь функцию на эту дробь, затем уменьши показатель на 1.',
+      'Вычти 1 из показателя как дробь: p/q − 1 = (p − q)/q. Условие x > 0 исключает неоднозначность дробных степеней.'
+    ], v => {
+      const powers = [[2, 3], [3, 5], [4, 5], [2, 5], [3, 7], [4, 7], [5, 7], [2, 9], [4, 9], [5, 9]];
+      const [numerator, denominator] = powers[v - 1];
+      const exponent = fraction(numerator, denominator);
+      const derivativeExponent = fraction(numerator - denominator, denominator);
+      const derivative = `(${exponent}) · x^(${derivativeExponent})`;
+      const inputFunction = `y = x^(${exponent})`;
+      return question(`Найди производную функции ${inputFunction} при x > 0.`,
+        derivative, [
+          `(${exponent}) · x^(${exponent})`,
+          `(${derivativeExponent}) · x^(${exponent})`,
+          `(−${exponent}) · x^(${derivativeExponent})`
+        ], [
+          `Записываем показатель r = ${numerator}/${denominator}. Для x > 0 применяем правило (xʳ)′ = r·xʳ⁻¹.`,
+          `Коэффициент производной равен ${exponent}, а новый показатель: ${numerator}/${denominator} − 1 = (${numerator} − ${denominator})/${denominator} = ${derivativeExponent}.`,
+          `Следовательно, y′ = ${derivative}.`
+        ]);
+    }),
+    lesson('Тригонометрическое тождество с дополнительным углом', [
+      'Вспомни тождество sin(π/2 − θ) = cos θ.',
+      'Подставь данное значение cos θ без вычисления самого угла.',
+      'Следи за тем, что аргумент именно π/2 − θ, а не π/2 + θ.'
+    ], v => {
+      const answer = fraction(v, 13);
+      return question(`Если cos θ = ${answer}, вычисли sin(π/2 − θ).`,
+        answer, ['1', fraction(-v, 13), fraction(v, 12)], [
+          'Используем формулу приведения: sin(π/2 − θ) = cos θ.',
+          `По условию cos θ = ${answer}.`,
+          `Значит, sin(π/2 − θ) = ${answer}.`
+        ]);
+    }),
+    lesson('Пятый член арифметической прогрессии', [
+      'Для арифметической прогрессии aₙ = a₁ + (n − 1)d.',
+      'Для пятого члена прибавь к первому члену четыре разности d.',
+      'Подставь значения и проверь, что шаг между соседними членами равен d.'
+    ], v => {
+      const answer = v + 12;
+      return question(`В арифметической прогрессии a₁ = ${v} и d = 3. Найди a₅.`,
+        answer, [v + 9, v + 15, 3 * v + 12], [
+          'Используем формулу aₙ = a₁ + (n − 1)d.',
+          `Для n = 5 получаем a₅ = ${v} + (5 − 1) · 3 = ${v} + 12.`,
+          `Следовательно, a₅ = ${answer}.`
+        ]);
+    }),
+    lesson('Расстояние от точки до плоскости yz', [
+      'Плоскость yz состоит из точек с координатой x = 0.',
+      'Перпендикулярное расстояние от P(x; y; z) до плоскости yz равно |x|.',
+      'Координаты y и z не влияют на расстояние до этой плоскости.'
+    ], v => {
+      return question(`Найди расстояние от точки P(${v}; −2; 3) до плоскости yz.`,
+        v, [v + 1, v + 3, 3 * v], [
+          'Плоскость yz задаётся условием x = 0.',
+          `У точки P первая координата равна ${v}, поэтому расстояние равно |${v} − 0|.`,
+          `Получаем расстояние ${v}.`
+        ]);
+    }),
+    lesson('Действительная часть сопряжённого числа', [
+      'Сопряжённое к a + bi комплексное число равно a − bi.',
+      'При сопряжении знак мнимой части меняется, действительная часть остаётся той же.',
+      'Отдельно выпиши коэффициент при 1, а не при i.'
+    ], v => {
+      return question(`Если z = ${v} + 2i, чему равна действительная часть z̄?`,
+        v, [-v, 0, v + 2], [
+          `Сопряжённое число к z = ${v} + 2i равно z̄ = ${v} − 2i.`,
+          `Действительная часть — это слагаемое без i.`,
+          `Следовательно, Re(z̄) = ${v}.`
+        ]);
+    }),
+    lesson('Длина вектора по координатам', [
+      'Для вектора (a; b) длина равна √(a² + b²).',
+      'Если обе координаты имеют общий положительный множитель, вынеси его за знак корня.',
+      'Проверь, что под корнем получилось 1² + 3² = 10.'
+    ], v => {
+      const answer = v === 1 ? '√10' : `${v}√10`;
+      const first = v === 1 ? '3' : `${3 * v}`;
+      const second = v === 1 ? '√5' : `${v}√5`;
+      const third = v === 1 ? '√13' : `${v}√13`;
+      return question(`Найди длину вектора a = (${v}; ${3 * v}).`,
+        answer, [first, second, third], [
+          `Используем формулу длины: |a| = √(x² + y²) = √(${v}² + (${3 * v})²).`,
+          `Выносим ${v}²: |a| = √(${v}² · (1 + 9)) = ${answer}.`,
+          `Длина вектора равна ${answer}.`
+        ]);
+    }),
+    lesson('Объём цилиндра', [
+      'Объём цилиндра равен площади круглого основания, умноженной на высоту: V = πr²h.',
+      'Сначала возведи радиус в квадрат, затем умножь на высоту и на π.',
+      'Ответ объёма должен содержать кубические единицы, если единицы измерения заданы.'
+    ], v => {
+      const height = v + 1;
+      const answer = `${4 * height}π`;
+      return question(`Цилиндр имеет радиус 2 и высоту ${height}. Найди объём.`,
+        answer, [`${2 * height + 1}π`, `${4 * v}π`, `${4 * (height + 1)}π`], [
+          'Используем формулу V = πr²h.',
+          `Подставляем r = 2 и h = ${height}: V = π · 2² · ${height} = ${answer}.`,
+          `Итак, объём равен ${answer}.`
+        ]);
+    }),
+    lesson('Уравнение окружности по центру и радиусу', [
+      'Окружность с центром (h; k) и радиусом r задаётся формулой (x − h)² + (y − k)² = r².',
+      'Подставь координаты центра со знаками и возведи радиус в квадрат.',
+      'Проверь знак внутри скобок: он противоположен соответствующей координате центра.'
+    ], v => {
+      const answer = `(x − ${v})² + (y − 2)² = 9`;
+      return question(`Окружность имеет центр (${v}; 2) и радиус 3. Запиши её уравнение.`,
+        answer, [`(x + ${v})² + (y − 2)² = 9`, `(x − ${v})² + (y − 2)² = 3`, `(x − ${v})² + (y + 2)² = 9`], [
+          'Формула окружности с центром (h; k): (x − h)² + (y − k)² = r².',
+          `Подставляем центр (${v}; 2) и радиус 3: (x − ${v})² + (y − 2)² = 3².`,
+          `Так как 3² = 9, уравнение равно ${answer}.`
+        ]);
+    }),
+    lesson('Больший корень квадратного уравнения', [
+      'Если произведение двух выражений равно нулю, хотя бы одно из них равно нулю.',
+      'Приравняй каждый множитель к нулю и найди оба корня.',
+      'Сравни корни; в этой задаче v ≥ 1, поэтому v + 1 больше 1.'
+    ], v => {
+      const answer = v + 1;
+      const equation = `(x − 1)(x − ${answer}) = 0`;
+      return question(`Найди больший корень уравнения ${equation}.`,
+        answer, [v + 2, v + 3, 0], [
+          'Приравниваем каждый множитель к нулю.',
+          `Из x − 1 = 0 получаем x = 1; из x − ${answer} = 0 получаем x = ${answer}.`,
+          `Так как ${answer} > 1, больший корень равен ${answer}.`
+        ]);
+    }),
+    lesson('Медиана набора данных', [
+      'Сначала расположи значения по возрастанию.',
+      'Для нечётного числа наблюдений медиана — значение в середине упорядоченного списка.',
+      'Здесь пять значений, поэтому медиана — третье число.'
+    ], v => {
+      const values = [v, v + 2, v + 5, v + 9, v + 12];
+      const answer = v + 5;
+      return question(`Набор данных состоит из чисел ${values.join(', ')}. Найди медиану.`,
+        answer, [v + 2, v + 9, v + 7], [
+          `Значения уже записаны по возрастанию: ${values.join(', ')}.`,
+          'В списке из пяти чисел медиана стоит на третьем месте.',
+          `Третье число равно ${answer}, значит медиана равна ${answer}.`
+        ]);
+    })
+  ];
+
   const topicLookup = new Map(modules.flatMap(module =>
     module.groups.map(group => [group.id, { ...group, module: module.id }])
   ));
@@ -1409,7 +1639,7 @@
       if (!translate) throw new Error('Не найден перевод условия: ' + family.title);
       return {
         ...generated,
-        // Each task family has ten numeric variants, spread across the three practice levels.
+        // Each task family has ten parameter variants, spread across the three practice levels.
         difficulty: variant < 3 ? 'easy' : variant < 7 ? 'medium' : 'hard',
         promptRu: generated.prompt,
         promptEn: translate(generated.prompt),
@@ -1422,5 +1652,36 @@
     }))
   );
 
-  window.CSCA = { modules, questions };
+  function shuffleWith(items, random) {
+    const result = items.slice();
+    for (let index = result.length - 1; index > 0; index--) {
+      const swapIndex = Math.floor(random() * (index + 1));
+      [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+    }
+    return result;
+  }
+
+  function createBalancedMockDeck(random = Math.random) {
+    const questionsPerModule = 48 / modules.length;
+    if (!Number.isInteger(questionsPerModule)) throw new Error('Число вопросов не делится поровну между разделами.');
+
+    const deck = [];
+    for (const module of modules) {
+      const groups = shuffleWith(module.groups, random);
+      const perGroup = Math.floor(questionsPerModule / groups.length);
+      let remainder = questionsPerModule % groups.length;
+
+      for (const group of groups) {
+        const count = perGroup + (remainder-- > 0 ? 1 : 0);
+        const pool = questions.filter(item => item.module === module.id && item.group === group.id);
+        if (pool.length < count) throw new Error('Недостаточно вопросов для пробника: ' + group.title);
+        deck.push(...shuffleWith(pool, random).slice(0, count));
+      }
+    }
+
+    if (deck.length !== 48) throw new Error('Сбалансированный пробник должен содержать 48 вопросов.');
+    return shuffleWith(deck, random);
+  }
+
+  window.CSCA = { modules, questions, createBalancedMockDeck };
 })();
