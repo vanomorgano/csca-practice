@@ -7,11 +7,12 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=6">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="manifest" href="manifest.json?v=7">
+  <link rel="stylesheet" href="style.css?v=7">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=6"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="questions.js?v=7"></script>
+  <script defer src="vocabulary.js?v=7"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <div class="shell">
@@ -70,6 +71,27 @@
           <span><strong>Мой прогресс</strong><small><span id="homeDone">0</span> ответов · точность <span id="homeAccuracy">—</span></small></span>
           <span class="home-progress-arrow" aria-hidden="true">›</span>
         </button>
+        <section class="word-home-card" aria-labelledby="wordHomeTitle">
+          <div class="word-home-heading">
+            <div><p class="eyebrow">ENGLISH · СЛОВА</p><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
+            <span class="word-home-icon" aria-hidden="true">Aa</span>
+          </div>
+          <p class="word-home-description">Переводи слова с русского на английский. Не помнишь — смахни карточку влево, слово вернётся позже.</p>
+          <div class="word-deck-grid">
+            <button type="button" class="word-deck-button technical" id="technicalWordsBtn">
+              <span class="word-deck-name">Технический</span>
+              <span class="word-deck-description">Лексика из математических заданий</span>
+              <span class="word-deck-count"><strong id="technicalWordCount">0</strong> слов · верно <strong id="technicalWordAccuracy">—</strong></span>
+              <span class="word-deck-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="word-deck-button general" id="generalWordsBtn">
+              <span class="word-deck-name">Обычные слова</span>
+              <span class="word-deck-description">Частая лексика для чтения</span>
+              <span class="word-deck-count"><strong id="generalWordCount">0</strong> слов · верно <strong id="generalWordAccuracy">—</strong></span>
+              <span class="word-deck-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
       </div>
 
       <section class="app-tab practice-tab" id="practiceTab" hidden aria-labelledby="topicsTitle">
@@ -230,6 +252,49 @@
             Разобрать отложенные <span id="resultDeferredCount"></span><span aria-hidden="true">→</span>
           </button>
           <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>
+        </article>
+      </section>
+
+      <section id="englishView" class="english-view" aria-labelledby="englishTitle" hidden>
+        <div class="word-view-top">
+          <button type="button" class="quiet-button" id="wordBackBtn"><span aria-hidden="true">←</span> На главную</button>
+        </div>
+        <header class="word-view-heading">
+          <p class="eyebrow">ENGLISH VOCABULARY</p>
+          <h1 id="englishTitle" tabindex="-1">Тренажёр слов</h1>
+          <p id="wordDeckDescription"></p>
+        </header>
+        <article class="word-session-card" id="wordSessionCard">
+          <div class="word-session-progress">
+            <span id="wordDeckLabel"></span><strong id="wordQuestionCount"></strong>
+          </div>
+          <div class="word-progress-track" id="wordProgressTrack" role="progressbar" aria-label="Прогресс тренировки слов" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span id="wordProgressBar"></span></div>
+          <div class="word-face" id="wordFace" aria-label="Карточка английского слова">
+            <span class="word-swipe-stamp word-swipe-again" aria-hidden="true">ПОВТОРИТЬ ↶</span>
+            <span class="word-swipe-stamp word-swipe-known" aria-hidden="true">ЗНАЮ →</span>
+            <span class="word-prompt-label">Переведи на английский</span>
+            <h2 id="wordRussianPrompt"></h2>
+            <p class="word-example" id="wordExample"></p>
+            <label class="word-input-label" for="wordAnswerInput">Твоё слово</label>
+            <input id="wordAnswerInput" class="word-answer-input" type="text" inputmode="text" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Напиши по-английски">
+            <button type="button" class="primary-button word-check-button" id="wordCheckBtn">Проверить <span aria-hidden="true">→</span></button>
+            <p class="word-swipe-hint">Не знаешь? Смахни карточку влево или нажми «Не знаю».</p>
+          </div>
+          <p id="wordFeedback" class="word-feedback" role="status" aria-live="polite" hidden></p>
+          <p id="wordAnswerReveal" class="word-answer-reveal" hidden></p>
+          <div class="word-self-actions" id="wordSelfActions">
+            <button type="button" class="word-unknown-button" id="wordUnknownBtn">Не знаю · отложить</button>
+            <button type="button" class="word-know-button" id="wordKnowBtn">Знаю · дальше</button>
+          </div>
+          <button type="button" class="primary-button word-next-button" id="wordNextBtn" hidden>Следующее слово <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="word-result-card" id="wordResultCard" hidden>
+          <p class="eyebrow">ГОТОВО</p>
+          <h2>Тренировка завершена</h2>
+          <p id="wordResultSummary"></p>
+          <button type="button" class="primary-button" id="wordResultReviewBtn" hidden>Повторить забытые <span id="wordResultReviewCount">0</span><span aria-hidden="true">→</span></button>
+          <button type="button" class="secondary-button word-new-session" id="wordNewSessionBtn">Новая тренировка <span aria-hidden="true">→</span></button>
+          <button type="button" class="secondary-button" id="wordResultHomeBtn">Вернуться на главную</button>
         </article>
       </section>
       <noscript><p class="noscript">Для запуска тренажёра включи JavaScript в браузере.</p></noscript>

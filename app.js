@@ -14,6 +14,10 @@
   const favoritesKey = 'cscaFavorites';
   const formulaFavoritesKey = 'cscaFormulaFavorites';
   const examHistoryKey = 'cscaExamHistory';
+  const wordStatsKey = 'cscaEnglishWordStats';
+  const wordReviewKey = 'cscaEnglishWordReview';
+  const wordBank = Array.isArray(window.CSCAWords) ? window.CSCAWords : [];
+  const wordById = new Map(wordBank.map(item => [item.id, item]));
   const examSize = 48;
   const examDuration = 60 * 60 * 1000;
   const questionDuration = examDuration / examSize;
@@ -75,6 +79,10 @@
   let currentTab = 'home';
   let lastOriginTab = 'home';
   let offlineCacheReady = false;
+  let wordStats = readWordStats();
+  let wordReview = readWordReview();
+  let wordSession = null;
+  let wordSwipe = null;
 
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); }
@@ -108,6 +116,157 @@
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
+  }
+
+  function readWordStats() {
+    const stored = load(wordStatsKey) || {};
+    const result = {};
+    for (const deck of ['technical', 'general']) {
+      const entry = stored[deck] && typeof stored[deck] === 'object' ? stored[deck] : {};
+      const seen = nonNegativeInt(entry.seen);
+      result[deck] = { seen, correct: Math.min(seen, nonNegativeInt(entry.correct)) };
+    }
+    return result;
+  }
+
+  function readWordReview() {
+    const stored = load(wordReviewKey);
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+    const result = {};
+    for (const [id, entry] of Object.entries(stored)) {
+      if (!wordById.has(id)) continue;
+      result[id] = {
+        misses: entry && Number.isSafeInteger(entry.misses) && entry.misses > 0 ? entry.misses : 1,
+        dueAt: entry && Number.isFinite(entry.dueAt) ? entry.dueAt : 0
+      };
+    }
+    return result;
+  }
+
+  function paintWordHome() {
+    for (const deck of ['technical', 'general']) {
+      const cards = wordBank.filter(item => item.deck === deck);
+      const values = wordStats[deck];
+      const percent = values.seen ? Math.round(values.correct * 100 / values.seen) + '%' : '—';
+      byId(deck === 'technical' ? 'technicalWordCount' : 'generalWordCount').textContent = String(cards.length);
+      byId(deck === 'technical' ? 'technicalWordAccuracy' : 'generalWordAccuracy').textContent = percent;
+    }
+  }
+
+  function startWordSession(deck, onlyIds = null) {
+    const deckItems = wordBank.filter(item => item.deck === deck);
+    const chosenIds = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
+    const reviewItems = shuffle(deckItems.filter(item => wordReview[item.id] && (!chosenIds || chosenIds.has(item.id))));
+    const freshItems = shuffle(deckItems.filter(item => !wordReview[item.id] && (!chosenIds || chosenIds.has(item.id))));
+    const cards = reviewItems.concat(freshItems).slice(0, Math.min(10, deckItems.length));
+    if (!cards.length) return;
+
+    wordSession = { deck, cards, index: 0, correct: 0, missedIds: [], judged: false };
+    active = null;
+    stopClock();
+    document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
+    byId('practiceView').hidden = true;
+    byId('englishView').hidden = false;
+    byId('appNav').hidden = true;
+    byId('statsBtn').hidden = true;
+    document.querySelector('.shell').classList.remove('is-practice');
+
+    const technical = deck === 'technical';
+    byId('englishTitle').textContent = technical ? 'Технический английский' : 'Обычные английские слова';
+    byId('wordDeckDescription').textContent = technical
+      ? 'Слова и команды, которые часто встречаются в математических заданиях CSCA.'
+      : 'Частые слова и связки, которые помогают читать английские условия.';
+    byId('wordDeckLabel').textContent = technical ? 'ТЕХНИЧЕСКИЙ АНГЛИЙСКИЙ' : 'ОБЩИЕ СЛОВА';
+    showWordCard();
+    window.scrollTo(0, 0);
+    byId('englishTitle').focus({ preventScroll: true });
+  }
+
+  function showWordCard() {
+    if (!wordSession) return;
+    const finished = wordSession.index >= wordSession.cards.length;
+    byId('wordSessionCard').hidden = finished;
+    byId('wordResultCard').hidden = !finished;
+    if (finished) {
+      const total = wordSession.cards.length;
+      byId('wordResultSummary').textContent = `Ввёл или вспомнил правильно ${wordSession.correct} из ${total}. Отложено на повторение: ${wordSession.missedIds.length}.`;
+      byId('wordResultReviewBtn').hidden = wordSession.missedIds.length === 0;
+      byId('wordResultReviewCount').textContent = String(wordSession.missedIds.length);
+      return;
+    }
+
+    const card = wordSession.cards[wordSession.index];
+    const progress = byId('wordProgressTrack');
+    byId('wordQuestionCount').textContent = `${wordSession.index + 1} / ${wordSession.cards.length}`;
+    progress.setAttribute('aria-valuemax', String(wordSession.cards.length));
+    progress.setAttribute('aria-valuenow', String(wordSession.index + 1));
+    byId('wordProgressBar').style.width = `${100 * (wordSession.index + 1) / wordSession.cards.length}%`;
+    byId('wordRussianPrompt').textContent = card.ru;
+    byId('wordExample').textContent = card.example;
+    byId('wordAnswerInput').value = '';
+    byId('wordAnswerInput').disabled = false;
+    byId('wordCheckBtn').hidden = false;
+    byId('wordSelfActions').hidden = false;
+    byId('wordNextBtn').hidden = true;
+    byId('wordFeedback').hidden = true;
+    byId('wordFeedback').textContent = '';
+    byId('wordAnswerReveal').hidden = true;
+    byId('wordAnswerReveal').textContent = '';
+    byId('wordFace').style.transform = '';
+    byId('wordFace').classList.remove('is-dragging-left', 'is-dragging-right');
+    wordSession.judged = false;
+  }
+
+  function normaliseWordAnswer(value) {
+    return value.normalize('NFKC').toLocaleLowerCase('en').replace(/[’']/g, "'").replace(/[.!?,;:]+$/g, '').trim().replace(/\s+/g, ' ');
+  }
+
+  function judgeWord(known) {
+    if (!wordSession || wordSession.judged) return;
+    const card = wordSession.cards[wordSession.index];
+    wordSession.judged = true;
+    if (!wordStats[wordSession.deck]) wordStats[wordSession.deck] = { seen: 0, correct: 0 };
+    wordStats[wordSession.deck].seen++;
+    if (known) {
+      wordStats[wordSession.deck].correct++;
+      wordSession.correct++;
+      delete wordReview[card.id];
+    } else {
+      wordSession.missedIds.push(card.id);
+      const previous = wordReview[card.id];
+      wordReview[card.id] = { misses: (previous?.misses || 0) + 1, dueAt: Date.now() };
+    }
+    save(wordStatsKey, wordStats);
+    save(wordReviewKey, wordReview);
+    paintWordHome();
+
+    byId('wordAnswerInput').disabled = true;
+    byId('wordCheckBtn').hidden = true;
+    byId('wordSelfActions').hidden = true;
+    byId('wordFeedback').hidden = false;
+    byId('wordFeedback').classList.toggle('is-correct', known);
+    byId('wordFeedback').classList.toggle('is-wrong', !known);
+    byId('wordFeedback').textContent = known ? 'Верно! Хорошая работа.' : 'Отложено. Это слово появится в повторении.';
+    byId('wordAnswerReveal').hidden = false;
+    byId('wordAnswerReveal').textContent = `Правильное слово: ${card.word}`;
+    byId('wordNextBtn').hidden = false;
+    byId('wordNextBtn').focus({ preventScroll: true });
+  }
+
+  function checkWordAnswer() {
+    if (!wordSession || wordSession.judged) return;
+    const entered = normaliseWordAnswer(byId('wordAnswerInput').value);
+    if (!entered) {
+      byId('wordAnswerInput').focus();
+      return;
+    }
+    const expected = normaliseWordAnswer(wordSession.cards[wordSession.index].word);
+    judgeWord(entered === expected);
+  }
+
+  function closeWordTrainer() {
+    wordSession = null;
+    showTab('home', true);
   }
 
   function renderTopics() {
@@ -209,6 +368,7 @@
 
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
     if (!list.length) return;
+    wordSession = null;
     stopClock();
     const requestedCount = Number.isSafeInteger(options.count) ? options.count : (timed ? examSize : list.length);
     const deck = shuffle(list).slice(0, Math.max(1, Math.min(requestedCount, list.length)));
@@ -426,11 +586,13 @@
 
   function showTab(tab, moveFocus = false) {
     active = null;
+    wordSession = null;
     stopClock();
     currentTab = tab;
     document.querySelector('.shell').classList.remove('is-practice');
     byId('examClock').hidden = true;
     byId('practiceView').hidden = true;
+    byId('englishView').hidden = true;
     document.querySelectorAll('.app-tab').forEach(section => {
       section.hidden = section.id !== tab + 'Tab';
     });
@@ -780,8 +942,8 @@
   function updateResetDescription() {
     const resetAll = byId('resetAllRadio').checked;
     byId('resetDescription').textContent = resetAll
-      ? 'Будут удалены статистика по темам, история пробников, ошибки, расписание повторений, отложенные задания и избранное. Язык условий сохранится. Это действие нельзя отменить.'
-      : 'Будут сброшены общая статистика и статистика по темам. История пробников, ошибки, повторения, отложенные задания и избранное останутся. Это действие нельзя отменить.';
+      ? 'Будут удалены вся статистика, история пробников, ошибки, расписание повторений, отложенные задания, избранное и список английских слов на повторение. Язык условий сохранится. Это действие нельзя отменить.'
+      : 'Будут сброшены общая статистика, статистика по темам и точность тренажёра слов. История, ошибки, повторения, отложенные задания, избранное и очередь английских слов останутся. Это действие нельзя отменить.';
     byId('confirmResetBtn').textContent = resetAll ? 'Сбросить весь прогресс' : 'Сбросить статистику';
   }
 
@@ -800,6 +962,8 @@
     stats.lastDay = '';
     stats.byTopic = {};
     save(statsKey, stats);
+    wordStats = { technical: { seen: 0, correct: 0 }, general: { seen: 0, correct: 0 } };
+    save(wordStatsKey, wordStats);
 
     if (resetAll) {
       mistakes.clear();
@@ -808,19 +972,22 @@
       formulaFavorites.clear();
       examHistory.splice(0);
       for (const id of Object.keys(reviewSchedule)) delete reviewSchedule[id];
+      wordReview = {};
       save(mistakesKey, []);
       save(deferredKey, []);
       save(favoritesKey, []);
       save(formulaFavoritesKey, []);
       save(examHistoryKey, []);
       save(reviewKey, {});
+      save(wordReviewKey, wordReview);
       paintDeferred();
     }
 
     paintStats();
     paintFavorites();
     paintHistory();
-    byId('resetStatus').textContent = resetAll ? 'Весь прогресс сброшен.' : 'Статистика сброшена. История, ошибки, повторения, отложенные задания и избранное сохранены.';
+    paintWordHome();
+    byId('resetStatus').textContent = resetAll ? 'Весь прогресс сброшен.' : 'Статистика сброшена. История, ошибки, повторения, отложенные задания, избранное и очередь английских слов сохранены.';
     byId('resetStatus').hidden = false;
     byId('resetDialog').close();
   }
@@ -959,6 +1126,73 @@
   byId('referenceSearch').addEventListener('input', renderReference);
   byId('historyBtn').addEventListener('click', openHistory);
   byId('homeProgressBtn').addEventListener('click', () => showTab('profile', true));
+  byId('technicalWordsBtn').addEventListener('click', () => startWordSession('technical'));
+  byId('generalWordsBtn').addEventListener('click', () => startWordSession('general'));
+  byId('wordBackBtn').addEventListener('click', closeWordTrainer);
+  byId('wordCheckBtn').addEventListener('click', checkWordAnswer);
+  byId('wordAnswerInput').addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      checkWordAnswer();
+    }
+  });
+  byId('wordUnknownBtn').addEventListener('click', () => judgeWord(false));
+  byId('wordKnowBtn').addEventListener('click', () => judgeWord(true));
+  byId('wordNextBtn').addEventListener('click', () => {
+    if (!wordSession) return;
+    wordSession.index++;
+    showWordCard();
+  });
+  byId('wordResultReviewBtn').addEventListener('click', () => {
+    if (!wordSession) return;
+    const deck = wordSession.deck;
+    const missedIds = wordSession.missedIds.slice();
+    startWordSession(deck, missedIds);
+  });
+  byId('wordNewSessionBtn').addEventListener('click', () => {
+    if (wordSession) startWordSession(wordSession.deck);
+  });
+  byId('wordResultHomeBtn').addEventListener('click', closeWordTrainer);
+  byId('wordFace').addEventListener('pointerdown', event => {
+    if (!wordSession || wordSession.judged || event.target.closest('button, input, label')) return;
+    wordSwipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    try { byId('wordFace').setPointerCapture(event.pointerId); } catch { /* The browser may already have released this pointer. */ }
+  });
+  byId('wordFace').addEventListener('pointermove', event => {
+    if (!wordSwipe || wordSwipe.id !== event.pointerId) return;
+    const dx = event.clientX - wordSwipe.x;
+    const dy = event.clientY - wordSwipe.y;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+      byId('wordFace').classList.toggle('is-dragging-left', dx < 0);
+      byId('wordFace').classList.toggle('is-dragging-right', dx > 0);
+      byId('wordFace').style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px) rotate(${Math.max(-5, Math.min(5, dx / 20)}deg)`;
+    }
+  });
+  byId('wordFace').addEventListener('pointerup', event => {
+    if (!wordSwipe || wordSwipe.id !== event.pointerId) return;
+    const dx = event.clientX - wordSwipe.x;
+    const dy = event.clientY - wordSwipe.y;
+    wordSwipe = null;
+    const face = byId('wordFace');
+    if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      face.style.transition = 'transform 180ms ease';
+      face.style.transform = `translateX(${dx < 0 ? '-110%' : '110%'}) rotate(${dx < 0 ? '-8deg' : '8deg'})`;
+      judgeWord(dx > 0);
+      window.setTimeout(() => {
+        face.style.transform = '';
+        face.classList.remove('is-dragging-left', 'is-dragging-right');
+        window.setTimeout(() => { face.style.transition = ''; }, 200);
+      }, 180);
+    } else {
+      face.style.transform = '';
+      face.classList.remove('is-dragging-left', 'is-dragging-right');
+    }
+  });
+  byId('wordFace').addEventListener('pointercancel', () => {
+    wordSwipe = null;
+    byId('wordFace').style.transform = '';
+    byId('wordFace').classList.remove('is-dragging-left', 'is-dragging-right');
+  });
   for (const button of document.querySelectorAll('.nav-item')) {
     button.addEventListener('click', () => showTab(button.dataset.tab, true));
   }
@@ -989,6 +1223,7 @@
   paintDeferred();
   paintFavorites();
   paintHistory();
+  paintWordHome();
   drawHeroGraph();
   setupOfflineMode();
 })();
