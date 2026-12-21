@@ -7,12 +7,12 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=10">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="manifest" href="manifest.json?v=11">
+  <link rel="stylesheet" href="style.css?v=11">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=10"></script>
-  <script defer src="vocabulary.js?v=10"></script>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="questions.js?v=11"></script>
+  <script defer src="vocabulary.js?v=11"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <div class="shell">
@@ -108,6 +108,24 @@
         <div class="topic-list" id="topics"></div>
       </section>
 
+      <section class="app-tab reference-tab" id="referenceTab" hidden aria-labelledby="referenceTitle">
+        <header class="page-heading">
+          <p class="eyebrow">ФОРМУЛЫ · ТЕОРИЯ · ПРИМЕРЫ</p>
+          <h1 id="referenceTitle" tabindex="-1">Справочник</h1>
+          <p>Найди нужную тему, вспомни формулу и посмотри, как применить её на примере.</p>
+        </header>
+        <section class="panel reference-tools" aria-label="Поиск в справочнике">
+          <label class="search-label" for="referenceSearch">Поиск по теме, формуле или примеру</label>
+          <input id="referenceSearch" class="search-input" type="search" placeholder="Например: вероятность, производная, inverse…" autocomplete="off">
+          <label class="search-label" for="referenceTopicFilter">Раздел математики</label>
+          <select id="referenceTopicFilter" class="reference-topic-filter">
+            <option value="all">Все темы</option>
+          </select>
+          <p id="referenceResultCount" class="dialog-note" aria-live="polite"></p>
+        </section>
+        <div id="referenceList" class="reference-list"></div>
+      </section>
+
       <section class="app-tab exams-tab" id="examsTab" hidden aria-labelledby="examsTitle">
         <header class="page-heading">
           <p class="eyebrow">ПРОВЕРЬ СЕБЯ</p>
@@ -158,7 +176,7 @@
             <span>История пробников</span><strong id="historyCount">0</strong><span aria-hidden="true">→</span>
           </button>
           <button type="button" class="row-button" id="referenceBtn">
-            <span>Справочник формул и теории</span><span aria-hidden="true">→</span>
+            <span>Открыть справочник</span><span aria-hidden="true">→</span>
           </button>
           <button type="button" class="row-button reset-open-button" id="resetProgressBtn">
             <span>Сбросить прогресс</span><span aria-hidden="true">↺</span>
@@ -308,6 +326,9 @@
     <button class="nav-item" type="button" data-tab="practice" aria-label="Практика">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5a3 3 0 0 1 3-3h13v18H7a3 3 0 0 1-3-3z"/><path d="M4 4.5v12a3 3 0 0 1 3-3h13M8.5 5.5h7M8.5 9h5"/></svg><span>Практика</span>
     </button>
+    <button class="nav-item" type="button" data-tab="reference" aria-label="Справочник">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h11.5A2.5 2.5 0 0 1 19 6v14H7a3 3 0 0 1-3-3V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M4 17a3 3 0 0 1 3-3h12M8 7h7M8 10h6"/></svg><span>Справочник</span>
+    </button>
     <button class="nav-item" type="button" data-tab="exams" aria-label="Экзамены">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z"/><path d="M14 2.8v5h5M8 12h8M8 16h8"/></svg><span>Экзамены</span>
     </button>
@@ -392,17 +413,6 @@
     <button type="button" class="primary-button" id="practiceFavorites" hidden>Тренировать сохранённые задания <span aria-hidden="true">→</span></button>
     <section class="favorites-section"><h3>Задания</h3><ul id="favoriteQuestionsList" class="saved-list"></ul></section>
     <section class="favorites-section"><h3>Формулы и теория</h3><ul id="favoriteFormulasList" class="saved-list"></ul></section>
-  </dialog>
-
-  <dialog id="referenceDialog" aria-labelledby="referenceTitle">
-    <div class="dialog-heading">
-      <h2 id="referenceTitle">Формулы и теория</h2>
-      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
-    </div>
-    <label class="search-label" for="referenceSearch">Поиск по теме или формуле</label>
-    <input id="referenceSearch" class="search-input" type="search" placeholder="Например: вероятность, производная…" autocomplete="off">
-    <p id="referenceResultCount" class="dialog-note"></p>
-    <div id="referenceList" class="reference-list"></div>
   </dialog>
 
   <dialog id="historyDialog" aria-labelledby="historyTitle">
