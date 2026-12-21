@@ -495,6 +495,17 @@ dialog::backdrop { background: #090812bc; }
 .dialog-note, .legacy-mistakes summary { color: var(--muted); font-size: 14px; }
 .legacy-mistakes { margin-top: 10px; }
 .legacy-mistakes summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.reset-options { min-width: 0; margin: 15px 0 0; padding: 0; border: 0; }
+.reset-options legend { color: var(--text); font-size: 13px; font-weight: 700; }
+.reset-option { display: flex; align-items: flex-start; gap: 10px; margin-top: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-raised); cursor: pointer; }
+.reset-option input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--accent-strong); }
+.reset-option span { display: grid; gap: 4px; }
+.reset-option strong { font-size: 14px; }
+.reset-option small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.reset-dialog-actions { display: grid; gap: 8px; margin-top: 16px; }
+.reset-dialog-actions .secondary-button, .reset-dialog-actions .primary-button { justify-content: center; text-align: center; }
+.reset-confirm { color: #fff; background: #80343d; }
+.reset-confirm:hover { background: #963e48; }
 .mistakes-list { padding: 0; list-style: none; margin-block: 10px 0; overflow-wrap: anywhere; }
 .mistakes-list:empty { display: none; }
 .mistakes-list li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -682,6 +693,9 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .profile-tab .stats { margin-bottom: 20px; }
 .profile-tab .section-title { margin-bottom: 13px; }
 .profile-tab .row-button { min-height: 53px; }
+.reset-open-button { color: #f0a4ad; border-color: #493038; background: #21181b; }
+.reset-open-button span:last-child { color: #f08a98; font-size: 19px; }
+.reset-status { margin: 0 2px 14px; color: #9de8bf; font-size: 13px; line-height: 1.45; }
 .resource-link { min-height: 68px; }
 .profile-tab footer { margin-top: 22px; }
 

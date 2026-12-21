@@ -437,6 +437,43 @@
     byId('wrongCount').textContent = lists.current.length + lists.archived.length;
   }
 
+  function updateResetDescription() {
+    const resetAll = byId('resetAllRadio').checked;
+    byId('resetDescription').textContent = resetAll
+      ? 'Будут удалены статистика, мои ошибки и отложенные задания. Язык условий сохранится. Это действие нельзя отменить.'
+      : 'Будут сброшены количество ответов, точность и серия дней. Ошибки и отложенные задания останутся. Это действие нельзя отменить.';
+    byId('confirmResetBtn').textContent = resetAll ? 'Сбросить весь прогресс' : 'Сбросить статистику';
+  }
+
+  function openResetDialog() {
+    byId('resetStatus').hidden = true;
+    byId('resetStatsRadio').checked = true;
+    updateResetDescription();
+    byId('resetDialog').showModal();
+  }
+
+  function resetProgress() {
+    const resetAll = byId('resetAllRadio').checked;
+    stats.done = 0;
+    stats.correct = 0;
+    stats.streak = 0;
+    stats.lastDay = '';
+    save(statsKey, stats);
+
+    if (resetAll) {
+      mistakes.clear();
+      deferred.clear();
+      save(mistakesKey, []);
+      save(deferredKey, []);
+      paintDeferred();
+    }
+
+    paintStats();
+    byId('resetStatus').textContent = resetAll ? 'Весь прогресс сброшен.' : 'Статистика сброшена. Ошибки и отложенные задания сохранены.';
+    byId('resetStatus').hidden = false;
+    byId('resetDialog').close();
+  }
+
   function showMistakes() {
     const { current, archived } = getMistakeLists();
     byId('mistakesEmpty').hidden = current.length + archived.length > 0;
@@ -527,6 +564,11 @@
   });
   byId('statsBtn').addEventListener('click', () => showTab('profile', true));
   byId('deferredBtn').addEventListener('click', showDeferred);
+  byId('resetProgressBtn').addEventListener('click', openResetDialog);
+  byId('resetStatsRadio').addEventListener('change', updateResetDescription);
+  byId('resetAllRadio').addEventListener('change', updateResetDescription);
+  byId('cancelResetBtn').addEventListener('click', () => byId('resetDialog').close());
+  byId('confirmResetBtn').addEventListener('click', resetProgress);
   byId('practiceDeferred').addEventListener('click', () => {
     byId('deferredDialog').close();
     start(getDeferredQuestions(), 'Отложенные задания');
