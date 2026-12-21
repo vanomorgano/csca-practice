@@ -3,29 +3,35 @@
 
   const modules = [
     {
-      id: 'sets', title: 'Множества и неравенства', icon: '∩',
-      description: 'Интервалы, операции над множествами и метод интервалов.',
-      groups: [{ id: 'sets', title: 'Множества и неравенства' }]
-    },
-    {
-      id: 'functions', title: 'Функции', icon: 'ƒ',
+      id: 'sets', title: 'Множества и неравенства', displayTitle: 'Sets & Inequalities', translation: '集合与不等式', icon: '∩',
       groups: [
-        { id: 'functions', title: 'Функции и производные' },
-        { id: 'trig', title: 'Тригонометрия' },
-        { id: 'sequences', title: 'Последовательности' }
+        { id: 'sets', title: 'Sets', translation: '集合' },
+        { id: 'inequalities', title: 'Inequalities', translation: '不等式' }
       ]
     },
     {
-      id: 'geometry', title: 'Геометрия и алгебра', icon: '△',
+      id: 'functions', title: 'Функции', displayTitle: 'Functions', translation: '函数', icon: 'ƒ',
       groups: [
-        { id: 'geometry', title: 'Геометрия' },
-        { id: 'algebra', title: 'Алгебра' }
+        { id: 'elementary-functions', title: 'Elementary Functions', translation: '基本初等函数' },
+        { id: 'calculus', title: 'Calculus', translation: '微积分' },
+        { id: 'trig', title: 'Trigonometry', translation: '三角函数' },
+        { id: 'sequences', title: 'Sequences', translation: '数列' }
       ]
     },
     {
-      id: 'probability', title: 'Вероятность и статистика', icon: 'σ',
-      description: 'Подсчёт исходов, среднее, дисперсия и нормальное распределение.',
-      groups: [{ id: 'probability', title: 'Вероятность и статистика' }]
+      id: 'geometry', title: 'Геометрия и алгебра', displayTitle: 'Geometry & Algebra', translation: '几何与代数', icon: '◇',
+      groups: [
+        { id: 'space-coordinates', title: 'Space Coordinates', translation: '空间坐标' },
+        { id: 'complex-numbers', title: 'Complex Numbers', translation: '复数' },
+        { id: 'vectors', title: 'Vectors', translation: '向量' },
+        { id: 'solid-geometry', title: 'Solid Geometry', translation: '立体几何' },
+        { id: 'analytic-geometry', title: 'Analytic Geometry', translation: '解析几何' },
+        { id: 'algebra', title: 'Algebra', translation: '代数' }
+      ]
+    },
+    {
+      id: 'probability', title: 'Вероятность и статистика', displayTitle: 'Probability & Statistics', translation: '概率与统计', icon: 'σ',
+      groups: [{ id: 'probability', title: 'Probability & Statistics', translation: '概率与统计' }]
     }
   ];
 
@@ -70,6 +76,79 @@
 
   const lesson = (title, theory, build) => ({ title, theory, build });
   const families = {};
+
+  const topicByLesson = {
+    'Объединение множеств': 'sets',
+    'Пересечение интервалов': 'sets',
+    'Разность множеств': 'sets',
+    'Линейное неравенство': 'inequalities',
+    'Квадратное неравенство': 'inequalities',
+    'Рациональное неравенство': 'inequalities',
+    'Целые решения квадратного неравенства': 'inequalities',
+    'Неравенство с модулем': 'inequalities',
+    'Логарифмическое неравенство': 'inequalities',
+    'Подсчёт кратных чисел': 'inequalities',
+    'Обратная функция': 'elementary-functions',
+    'Область определения': 'elementary-functions',
+    'Минимум квадратичной функции': 'elementary-functions',
+    'Значения функции при противоположных аргументах': 'elementary-functions',
+    'Область значений показательной функции': 'elementary-functions',
+    'Подстановка в составной аргумент': 'elementary-functions',
+    'Производная и наклон касательной': 'calculus',
+    'Уравнение касательной': 'calculus',
+    'Знак производной': 'calculus',
+    'Экстремум на отрезке': 'calculus',
+    'Косинус двойного угла': 'trig',
+    'Равные косинусы': 'trig',
+    'Нули синуса': 'trig',
+    'Тангенс суммы': 'trig',
+    'Число решений уравнения с косинусом': 'trig',
+    'Период тригонометрической функции': 'trig',
+    'Область значений синусоиды': 'trig',
+    'Область определения тангенса': 'trig',
+    'Знак синуса половинного угла': 'trig',
+    'Связь суммы синуса и косинуса с двойным углом': 'trig',
+    'Член арифметической прогрессии': 'sequences',
+    'Сумма арифметической прогрессии': 'sequences',
+    'Знаменатель геометрической прогрессии': 'sequences',
+    'Член последовательности по сумме': 'sequences',
+    'Сумма бесконечной геометрической прогрессии': 'sequences',
+    'Рекуррентная последовательность': 'sequences',
+    'Число членов прогрессии под заданной границей': 'sequences',
+    'Конечная сумма геометрической прогрессии': 'sequences',
+    'Средний член арифметической прогрессии': 'sequences',
+    'Сравнение двух последовательностей': 'sequences',
+    'Расстояние на координатной плоскости': 'analytic-geometry',
+    'Параллельная прямая через точку': 'analytic-geometry',
+    'Радиус окружности по уравнению': 'analytic-geometry',
+    'Фокусы эллипса': 'analytic-geometry',
+    'Асимптоты гиперболы': 'analytic-geometry',
+    'Фокус параболы': 'analytic-geometry',
+    'Расстояние в пространстве': 'space-coordinates',
+    'Площадь поверхности параллелепипеда': 'solid-geometry',
+    'Расстояние от точки до прямой': 'analytic-geometry',
+    'Точки пересечения прямой и параболы': 'analytic-geometry',
+    'Линейная система': 'algebra',
+    'Теорема Виета и квадраты корней': 'algebra',
+    'Корни рационального уравнения': 'algebra',
+    'Сумма логарифмов в уравнении': 'algebra',
+    'Сумма корней уравнения с модулем': 'algebra',
+    'Умножение комплексных чисел': 'complex-numbers',
+    'Деление комплексных чисел': 'complex-numbers',
+    'Модуль комплексного числа': 'complex-numbers',
+    'Перпендикулярные векторы': 'vectors',
+    'Линейная комбинация векторов': 'vectors',
+    'Два выбора без возвращения': 'probability',
+    'Сумма на двух кубиках': 'probability',
+    'Хотя бы один успех': 'probability',
+    'Ровно один успех в двух попытках': 'probability',
+    'Вероятность объединения событий': 'probability',
+    'Условная вероятность': 'probability',
+    'Среднее по таблице частот': 'probability',
+    'Дисперсия набора данных': 'probability',
+    'Симметрия нормального распределения': 'probability',
+    'Стандартизация нормального распределения': 'probability'
+  };
 
   families.sets = [
     lesson('Объединение множеств', [
@@ -1140,16 +1219,24 @@
     })
   ];
 
-  const questions = modules.flatMap(module => module.groups.flatMap(group =>
-    families[group.id].flatMap((family, index) => Array.from({ length: 10 }, (_, variant) => ({
-      ...family.build(variant + 1),
-      id: group.id + '-' + (index + 1) + '-' + (variant + 1),
-      module: module.id,
-      group: group.id,
-      lesson: family.title,
-      theory: family.theory
-    })))
+  const topicLookup = new Map(modules.flatMap(module =>
+    module.groups.map(group => [group.id, { ...group, module: module.id }])
   ));
+  const questions = Object.entries(families).flatMap(([sourceGroup, lessons]) =>
+    lessons.flatMap((family, index) => Array.from({ length: 10 }, (_, variant) => {
+      const topicId = topicByLesson[family.title];
+      const topic = topicLookup.get(topicId);
+      if (!topic) throw new Error('Не найдена тема для задания: ' + family.title);
+      return {
+        ...family.build(variant + 1),
+        id: sourceGroup + '-' + (index + 1) + '-' + (variant + 1),
+        module: topic.module,
+        group: topic.id,
+        lesson: family.title,
+        theory: family.theory
+      };
+    }))
+  );
 
   window.CSCA = { modules, questions };
 })();

@@ -22,6 +22,8 @@
   let active = null;
   let clockInterval = null;
   let choiceButtons = [];
+  let currentTab = 'home';
+  let lastOriginTab = 'home';
 
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); }
@@ -61,44 +63,56 @@
     const container = byId('topics');
     for (const module of modules) {
       const moduleQuestions = questions.filter(item => item.module === module.id);
-      const card = create('div', 'topic-card');
-      card.dataset.module = module.id;
+      const section = create('section', 'topic-section');
+      section.dataset.module = module.id;
+      section.setAttribute('aria-labelledby', 'section-' + module.id);
 
-      const button = create('button', 'topic-start');
-      button.type = 'button';
-      const icon = create('span', 'topic-icon', module.icon);
-      icon.setAttribute('aria-hidden', 'true');
-      const label = create('span');
-      label.append(create('strong', 'topic-title', module.title), create('small', 'topic-size', moduleQuestions.length + ' задач'));
-      const arrow = create('span', 'topic-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      button.append(icon, label, arrow);
-      button.addEventListener('click', () => start(moduleQuestions, module.title));
-      card.append(button);
+      const heading = create('header', 'module-heading');
+      const marker = create('span', 'module-marker');
+      marker.setAttribute('aria-hidden', 'true');
+      const headingCopy = create('span', 'module-heading-copy');
+      headingCopy.append(
+        create('strong', 'module-title', module.displayTitle),
+        create('small', 'module-translation', module.translation)
+      );
+      const topicCount = create('span', 'module-count', module.groups.length + ' topics');
+      heading.append(marker, headingCopy, topicCount);
+      heading.id = 'section-' + module.id;
+      section.append(heading);
 
-      if (module.groups.length > 1) {
-        const groupList = create('div', 'subtopics');
-        for (const group of module.groups) {
-          const groupQuestions = moduleQuestions.filter(item => item.group === group.id);
-          const topic = create('button', 'subtopic');
-          topic.type = 'button';
-          topic.append(create('span', '', group.title), create('small', '', groupQuestions.length));
-          topic.addEventListener('click', () => start(groupQuestions, group.title));
-          groupList.append(topic);
-        }
-        card.append(groupList);
-      } else {
-        card.append(create('p', 'topic-description', module.description));
+      const list = create('div', 'module-topics');
+      for (const group of module.groups) {
+        const groupQuestions = moduleQuestions.filter(item => item.group === group.id);
+        const topic = create('button', 'topic-row');
+        topic.type = 'button';
+        topic.setAttribute('aria-label', group.title + ', ' + groupQuestions.length + ' заданий');
+
+        const copy = create('span', 'topic-row-copy');
+        copy.append(
+          create('strong', 'topic-title', group.title),
+          create('small', 'topic-translation', group.translation),
+          create('span', 'topic-count-label', groupQuestions.length + ' заданий')
+        );
+        const count = create('span', 'topic-count-pill', groupQuestions.length);
+        count.setAttribute('aria-hidden', 'true');
+        const arrow = create('span', 'topic-arrow', '›');
+        arrow.setAttribute('aria-hidden', 'true');
+        topic.append(copy, count, arrow);
+        topic.addEventListener('click', () => start(groupQuestions, group.title, false, 'practice'));
+        list.append(topic);
       }
-
-      container.append(card);
+      section.append(list);
+      container.append(section);
     }
     byId('bankCount').textContent = questions.length;
+    byId('randomCount').textContent = questions.length;
+    byId('practiceBankCount').textContent = questions.length;
   }
 
-  function start(list, label, timed = false) {
+  function start(list, label, timed = false, originTab = currentTab) {
     if (!list.length) return;
     stopClock();
+    lastOriginTab = originTab;
     active = {
       deck: timed ? shuffle(list).slice(0, examSize) : shuffle(list),
       label,
@@ -107,11 +121,13 @@
       answered: 0,
       correct: 0,
       locked: false,
+      originTab,
       examDeadline: timed ? Date.now() + examDuration : null,
       questionDeadline: 0
     };
 
-    byId('homeView').hidden = true;
+    document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
+    byId('appNav').hidden = true;
     byId('statsBtn').hidden = true;
     byId('practiceView').hidden = false;
     byId('quiz').hidden = false;
@@ -271,15 +287,37 @@
   }
 
   function home() {
+    showTab('home', true);
+  }
+
+  function showTab(tab, moveFocus = false) {
     active = null;
     stopClock();
+    currentTab = tab;
     document.querySelector('.shell').classList.remove('is-practice');
     byId('examClock').hidden = true;
     byId('practiceView').hidden = true;
-    byId('homeView').hidden = false;
+    document.querySelectorAll('.app-tab').forEach(section => {
+      section.hidden = section.id !== tab + 'Tab';
+    });
+    byId('appNav').hidden = false;
     byId('statsBtn').hidden = false;
+    for (const button of document.querySelectorAll('.nav-item')) {
+      const selected = button.dataset.tab === tab;
+      button.classList.toggle('is-active', selected);
+      if (selected) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
     paintStats();
-    focusAtTop(byId('homeTitle'));
+    window.scrollTo(0, 0);
+    if (moveFocus) {
+      const heading = tab === 'home' ? byId('homeTitle') : byId(tab + 'Title');
+      if (heading) heading.focus({ preventScroll: true });
+    }
+  }
+
+  function returnToOrigin() {
+    showTab(active?.originTab || lastOriginTab, true);
   }
 
   function next() {
@@ -323,6 +361,8 @@
   function paintStats() {
     byId('done').textContent = stats.done;
     byId('accuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
+    byId('homeDone').textContent = stats.done;
+    byId('homeAccuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
     const streak = stats.lastDay === localDay() || stats.lastDay === localDay(-1) ? stats.streak : 0;
     byId('streak').textContent = streak;
     const lists = getMistakeLists();
@@ -351,7 +391,7 @@
     const scaleY = 30;
 
     context.lineWidth = 1;
-    context.strokeStyle = '#d7b6ff23';
+    context.strokeStyle = '#c9ffe023';
     context.beginPath();
     for (let x = originX % scaleX; x < width; x += scaleX) {
       context.moveTo(x, 0);
@@ -363,7 +403,7 @@
     }
     context.stroke();
 
-    context.strokeStyle = '#d7b6ff60';
+    context.strokeStyle = '#c9ffe060';
     context.beginPath();
     context.moveTo(0, originY);
     context.lineTo(width, originY);
@@ -372,13 +412,13 @@
     context.stroke();
 
     const curve = context.createLinearGradient(98, 0, 460, height);
-    curve.addColorStop(0, '#ab93f8');
-    curve.addColorStop(0.55, '#f2d5ff');
-    curve.addColorStop(1, '#be9ff7');
+    curve.addColorStop(0, '#62d49d');
+    curve.addColorStop(0.55, '#dcffec');
+    curve.addColorStop(1, '#91e6ba');
     context.strokeStyle = curve;
     context.lineWidth = 4;
     context.lineCap = 'round';
-    context.shadowColor = '#cf9fff70';
+    context.shadowColor = '#82e6b170';
     context.shadowBlur = 17;
     context.beginPath();
     for (let x = -3.2; x <= 3.2; x += 0.035) {
@@ -388,7 +428,7 @@
     context.shadowBlur = 0;
 
     for (const x of [-2, 0, 2]) {
-      context.fillStyle = '#f1daff';
+      context.fillStyle = '#e5fff0';
       context.beginPath();
       context.arc(originX + x * scaleX, originY - x * x * scaleY, 5, 0, 2 * Math.PI);
       context.fill();
@@ -396,21 +436,22 @@
   }
 
   byId('homeBtn').addEventListener('click', home);
-  byId('backBtn').addEventListener('click', home);
+  byId('backBtn').addEventListener('click', returnToOrigin);
   byId('resultHome').addEventListener('click', home);
-  byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика'));
+  byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
   byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true));
+  byId('examStartBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true, 'exams'));
   byId('nextBtn').addEventListener('click', next);
   byId('wrongBtn').addEventListener('click', showMistakes);
+  byId('homeProgressBtn').addEventListener('click', () => showTab('profile', true));
+  for (const button of document.querySelectorAll('.nav-item')) {
+    button.addEventListener('click', () => showTab(button.dataset.tab, true));
+  }
   byId('practiceMistakes').addEventListener('click', () => {
     byId('mistakesDialog').close();
     start(getMistakeLists().current, 'Работа над ошибками');
   });
-  byId('statsBtn').addEventListener('click', () => {
-    const panel = byId('progressPanel');
-    panel.focus();
-    panel.scrollIntoView({ block: 'center' });
-  });
+  byId('statsBtn').addEventListener('click', () => showTab('profile', true));
   document.addEventListener('visibilitychange', updateClocks);
 
   renderTopics();
