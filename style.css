@@ -1029,3 +1029,12 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 @media (max-width: 365px) {
   #homeTab .mode-card { flex-direction: column; }
 }
+
+/* Home screen order also stays consistent when an older page is restored. */
+#homeTab:not([hidden]) { display: flex; flex-direction: column; }
+#homeTab > .hero { order: 0; }
+#homeTab > .offline-status { order: 1; }
+#homeTab > .mode-section { order: 2; }
+#homeTab > .home-progress { order: 3; width: 100%; }
+#homeTab > .word-home-card { order: 4; }
+#homeTab > .exam-home-section { order: 5; }

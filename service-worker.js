@@ -1,14 +1,14 @@
 'use strict';
 
-const CACHE_NAME = 'csca-math-v16';
+const CACHE_NAME = 'csca-math-v17';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=16',
-  './questions.js?v=16',
-  './vocabulary.js?v=16',
-  './app.js?v=16',
-  './manifest.json?v=16'
+  './style.css?v=17',
+  './questions.js?v=17',
+  './vocabulary.js?v=17',
+  './app.js?v=17',
+  './manifest.json?v=17'
 ];
 
 self.addEventListener('install', event => {
@@ -32,7 +32,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).then(response => {
+      fetch(request, { cache: 'no-store' }).then(response => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(new URL('./', self.registration.scope), copy));
         return response;
@@ -42,7 +42,9 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    const cache = await caches.open(CACHE_NAME);
+    // Query versions are part of the key; never mix assets from older releases.
+    const cached = await cache.match(request);
     if (cached) return cached;
     const response = await fetch(request);
     if (response.ok) {

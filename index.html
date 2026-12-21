@@ -7,12 +7,27 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=16">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="manifest" href="manifest.json?v=17">
+  <link rel="stylesheet" href="style.css?v=17">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=16"></script>
-  <script defer src="vocabulary.js?v=16"></script>
-  <script defer src="app.js?v=16"></script>
+  <script>
+    // Apply a newly installed layout only while the home screen is idle.
+    if ('serviceWorker' in navigator) {
+      let hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        const home = document.getElementById('homeTab');
+        if (hadController && !reloading && home && !home.hidden && !document.querySelector('dialog[open]')) {
+          reloading = true;
+          location.reload();
+        }
+        hadController = true;
+      });
+    }
+  </script>
+  <script defer src="questions.js?v=17"></script>
+  <script defer src="vocabulary.js?v=17"></script>
+  <script defer src="app.js?v=17"></script>
 </head>
 <body>
   <div class="shell">
