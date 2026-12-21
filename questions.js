@@ -37,6 +37,7 @@
 
   const num = value => String(value).replace('-', '−');
   const pair = (x, y) => '(' + num(x) + '; ' + num(y) + ')';
+  const point3 = (x, y, z) => '(' + [x, y, z].map(num).join('; ') + ')';
   const bounds = (left, right, closedLeft = false, closedRight = false) =>
     (closedLeft ? '[' : '(') + num(left) + '; ' + num(right) + (closedRight ? ']' : ')');
   const shift = (variable, amount) => amount < 0
@@ -128,7 +129,11 @@
     'Асимптоты гиперболы': p => translatedPrompt(p, /^Какие прямые являются асимптотами гиперболы (.+?)\?$/, equation => `What are the asymptotes of the hyperbola ${equation}?`, 'Асимптоты гиперболы'),
     'Фокус параболы': p => translatedPrompt(p, /^Найди координаты фокуса параболы (.+?)\.$$/, equation => `Find the coordinates of the focus of the parabola ${equation}.`, 'Фокус параболы'),
     'Расстояние в пространстве': p => translatedPrompt(p, /^Найди расстояние между (.+?) и (.+?)\.$$/, (a, b) => `Find the distance between ${a} and ${b}.`, 'Расстояние в пространстве'),
+    'Середина отрезка в пространстве': p => translatedPrompt(p, /^Найди координаты середины отрезка с концами A\((.+?)\) и B\((.+?)\)\.$/, (a, b) => `Find the coordinates of the midpoint of the segment with endpoints A(${a}) and B(${b}).`, 'Середина отрезка в пространстве'),
+    'Расстояние от точки до плоскости xy': p => translatedPrompt(p, /^Найди расстояние от точки P\((.+?)\) до плоскости xy\.$/, point => `Find the distance from point P(${point}) to the xy-plane.`, 'Расстояние от точки до плоскости xy'),
     'Площадь поверхности параллелепипеда': p => translatedPrompt(p, /^Объём прямоугольного параллелепипеда равен (.+?), два его ребра равны (.+?) и (.+?)\. Найди площадь полной поверхности\.$$/, (volume, a, b) => `A rectangular prism has volume ${volume}. Two of its edges are ${a} and ${b}. Find its total surface area.`, 'Площадь поверхности параллелепипеда'),
+    'Объём прямоугольного параллелепипеда': p => translatedPrompt(p, /^Прямоугольный параллелепипед имеет рёбра (.+?), (.+?) и (.+?)\. Найди его объём\.$/, (a, b, c) => `A rectangular prism has edges ${a}, ${b}, and ${c}. Find its volume.`, 'Объём прямоугольного параллелепипеда'),
+    'Диагональ прямоугольного параллелепипеда': p => translatedPrompt(p, /^Найди пространственную диагональ прямоугольного параллелепипеда с рёбрами (.+?), (.+?) и (.+?)\.$/, (a, b, c) => `Find the space diagonal of a rectangular prism with edges ${a}, ${b}, and ${c}.`, 'Диагональ прямоугольного параллелепипеда'),
     'Расстояние от точки до прямой': p => translatedPrompt(p, /^Окружность с центром (.+?) касается прямой (.+?)\. Найди радиус\.$$/, (center, line) => `A circle centered at ${center} is tangent to the line ${line}. Find its radius.`, 'Расстояние от точки до прямой'),
     'Точки пересечения прямой и параболы': p => translatedPrompt(p, /^Парабола (.+?) пересекает прямую (.+?)\. Найди ординату точки с большей абсциссой\.$$/, (parabola, line) => `The parabola ${parabola} intersects the line ${line}. Find the y-coordinate of the intersection point with the greater x-coordinate.`, 'Точки пересечения прямой и параболы'),
     'Линейная система': p => translatedPrompt(p, /^Реши систему (.+?), (.+?)\. Чему равно (.+?)\?$/, (first, second, expression) => `Solve the system ${first}, ${second}. What is ${expression}?`, 'Линейная система'),
@@ -141,6 +146,7 @@
     'Модуль комплексного числа': p => translatedPrompt(p, /^Найди модуль комплексного числа (.+?)\.$$/, expression => `Find the modulus of the complex number ${expression}.`, 'Модуль комплексного числа'),
     'Перпендикулярные векторы': p => translatedPrompt(p, /^Векторы (.+?) и (.+?) перпендикулярны\. Найди (.+?)\.$$/, (a, b, value) => `The vectors ${a} and ${b} are perpendicular. Find ${value}.`, 'Перпендикулярные векторы'),
     'Линейная комбинация векторов': p => translatedPrompt(p, /^Даны (.+?) и (.+?)\. Найди квадрат длины вектора (.+?)\.$$/, (a, b, vector) => `Given ${a} and ${b}, find the squared magnitude of the vector ${vector}.`, 'Линейная комбинация векторов'),
+    'Скалярное произведение в пространстве': p => translatedPrompt(p, /^Даны векторы a = \((.+?)\) и b = \((.+?)\)\. Найди их скалярное произведение\.$/, (a, b) => `Given vectors a = (${a}) and b = (${b}), find their dot product.`, 'Скалярное произведение в пространстве'),
     'Два выбора без возвращения': p => translatedPrompt(p, /^В коробке (.+?) красных и (.+?) синих шаров\. Наугад выбирают два шара без возвращения\. Какова вероятность выбрать два красных\?$/, (red, blue) => `A box contains ${red} red balls and ${blue} blue balls. Two balls are drawn at random without replacement. What is the probability that both are red?`, 'Два выбора без возвращения'),
     'Сумма на двух кубиках': p => translatedPrompt(p, /^Бросают два честных независимых кубика\. Какова вероятность, что сумма выпавших очков равна (.+?)\?$/, sum => `Two fair, independent dice are rolled. What is the probability that the sum of the numbers rolled is ${sum}?`, 'Сумма на двух кубиках'),
     'Хотя бы один успех': p => translatedPrompt(p, /^Вероятность неудачи в одной попытке равна (.+?)\. Какова вероятность хотя бы одного успеха в трёх независимых попытках\?$/, probability => `The probability of failure on one trial is ${probability}. What is the probability of at least one success in three independent trials?`, 'Хотя бы один успех'),
@@ -204,7 +210,11 @@
     'Асимптоты гиперболы': 'analytic-geometry',
     'Фокус параболы': 'analytic-geometry',
     'Расстояние в пространстве': 'space-coordinates',
+    'Середина отрезка в пространстве': 'space-coordinates',
+    'Расстояние от точки до плоскости xy': 'space-coordinates',
     'Площадь поверхности параллелепипеда': 'solid-geometry',
+    'Объём прямоугольного параллелепипеда': 'solid-geometry',
+    'Диагональ прямоугольного параллелепипеда': 'solid-geometry',
     'Расстояние от точки до прямой': 'analytic-geometry',
     'Точки пересечения прямой и параболы': 'analytic-geometry',
     'Линейная система': 'algebra',
@@ -217,6 +227,7 @@
     'Модуль комплексного числа': 'complex-numbers',
     'Перпендикулярные векторы': 'vectors',
     'Линейная комбинация векторов': 'vectors',
+    'Скалярное произведение в пространстве': 'vectors',
     'Два выбора без возвращения': 'probability',
     'Сумма на двух кубиках': 'probability',
     'Хотя бы один успех': 'probability',
@@ -930,6 +941,42 @@
           `Извлекаем корень из 49 · ${v}². Так как ${v} > 0, получаем ${7 * v}.`
         ]);
     }),
+    lesson('Середина отрезка в пространстве', [
+      'Для середины отрезка усредни координаты концов по отдельности.',
+      'Используй формулу M = ((x₁ + x₂)/2; (y₁ + y₂)/2; (z₁ + z₂)/2).',
+      'Проверь, что в каждой координате сложены значения одной и той же оси.'
+    ], v => {
+      const ax = 1;
+      const ay = 2;
+      const az = 3;
+      const bx = 1 + 2 * v;
+      const by = 2 - 4 * v;
+      const bz = 3 + 6 * v;
+      const mx = 1 + v;
+      const my = 2 - 2 * v;
+      const mz = 3 + 3 * v;
+      return question(`Найди координаты середины отрезка с концами A${point3(ax, ay, az)} и B${point3(bx, by, bz)}.`,
+        point3(mx, my, mz), [point3(bx, by, bz), point3(bx - ax, by - ay, bz - az), point3(v, -2 * v, 3 * v)], [
+          `Для x берём среднее координат концов: (${ax} + ${bx})/2 = ${mx}.`,
+          `Для y и z считаем так же: (${ay} + (${num(by)}))/2 = ${my}, (${az} + ${bz})/2 = ${mz}.`,
+          `Значит, середина имеет координаты ${point3(mx, my, mz)}.`
+        ]);
+    }),
+    lesson('Расстояние от точки до плоскости xy', [
+      'Плоскость xy состоит из точек с координатой z = 0.',
+      'Кратчайший путь до плоскости идёт перпендикулярно ей, поэтому координаты x и y не влияют на расстояние.',
+      'Расстояние от P(x; y; z) до плоскости xy равно |z|.'
+    ], v => {
+      const x = v + 1;
+      const y = 2 * v - 3;
+      const z = 4 * v + 1;
+      return question(`Найди расстояние от точки P${point3(x, y, z)} до плоскости xy.`,
+        z, [Math.abs(x), Math.abs(y), z + 1], [
+          'Плоскость xy задаётся условием z = 0, а перпендикуляр к ней направлен вдоль оси z.',
+          `У точки P координата z равна ${z}. Поэтому расстояние равно |${z} − 0|.`,
+          `Получаем ${z}. Координаты x и y здесь не нужны.`
+        ]);
+    }),
     lesson('Площадь поверхности параллелепипеда', [
       'Если дан объём, найди недостающее ребро из V = abc.',
       'У прямоугольного параллелепипеда три пары одинаковых граней площадей ab, ac и bc.',
@@ -944,6 +991,38 @@
           `Делим объём на произведение двух рёбер: c = ${a * b * c}/(${a} · ${b}) = ${c}.`,
           `Площади трёх разных граней равны ${a * b}, ${a * c} и ${b * c}.`,
           `Каждая встречается дважды, значит S = 2 · (${a * b} + ${a * c} + ${b * c}) = ${area}.`
+        ]);
+    }),
+    lesson('Объём прямоугольного параллелепипеда', [
+      'У прямоугольного параллелепипеда объём равен произведению трёх измерений: V = abc.',
+      'Подставь длину, ширину и высоту в формулу.',
+      'Проверь, что единицы объёма кубические, например см³ или м³.'
+    ], v => {
+      const a = v + 1;
+      const b = v + 2;
+      const c = v + 3;
+      const volume = a * b * c;
+      return question(`Прямоугольный параллелепипед имеет рёбра ${a}, ${b} и ${c}. Найди его объём.`,
+        volume, [a + b + c, a * b + a * c + b * c, volume + 1], [
+          `Для прямоугольного параллелепипеда используем V = a · b · c.`,
+          `Подставляем размеры: V = ${a} · ${b} · ${c}.`,
+          `Перемножаем: ${a} · ${b} · ${c} = ${volume}.`
+        ]);
+    }),
+    lesson('Диагональ прямоугольного параллелепипеда', [
+      'Сначала найди квадрат диагонали основания по теореме Пифагора.',
+      'Добавь квадрат третьего ребра: d² = a² + b² + c².',
+      'Извлеки положительный квадратный корень, потому что длина не бывает отрицательной.'
+    ], v => {
+      const a = 3 * v;
+      const b = 4 * v;
+      const c = 12 * v;
+      const diagonal = 13 * v;
+      return question(`Найди пространственную диагональ прямоугольного параллелепипеда с рёбрами ${a}, ${b} и ${c}.`,
+        diagonal, [12 * v, 5 * v, 15 * v], [
+          `Для диагонали прямоугольного параллелепипеда складываем квадраты всех трёх рёбер: d² = a² + b² + c².`,
+          `Подставляем: d² = (${a})² + (${b})² + (${c})² = (9 + 16 + 144) · ${v}² = 169 · ${v}².`,
+          `Берём положительный корень: d = √(169 · ${v}²) = 13 · ${v} = ${diagonal}.`
         ]);
     }),
     lesson('Расстояние от точки до прямой', [
@@ -1131,6 +1210,25 @@
           `Вычитаем по координатам: u − 2v = (${a} − 4; ${b} − (−2)) = ${pair(x, y)}.`,
           `Квадрат длины равен (${num(x)})² + ${y}² = ${square}.`
         ]);
+    }),
+    lesson('Скалярное произведение в пространстве', [
+      'Умножь координаты векторов с одинаковыми индексами.',
+      'Сложи три произведения: a · b = a₁b₁ + a₂b₂ + a₃b₃.',
+      'Следи за знаками, особенно если одна из координат отрицательная.'
+    ], v => {
+      const ax = v + 1;
+      const ay = 2;
+      const az = -1;
+      const bx = 3;
+      const by = v - 2;
+      const bz = 4;
+      const dot = 5 * v - 5;
+      return question(`Даны векторы a = ${point3(ax, ay, az)} и b = ${point3(bx, by, bz)}. Найди их скалярное произведение.`,
+        dot, [5 * v - 1, 3 * v - 5, 5 * v + 5], [
+          `Перемножаем соответствующие координаты: a · b = (${ax}) · ${bx} + ${ay} · (${num(by)}) + (${az}) · ${bz}.`,
+          `Считаем слагаемые: ${3 * (v + 1)} + (${num(2 * by)}) − 4 = ${dot}.`,
+          `Итак, скалярное произведение векторов равно ${dot}.`
+        ]);
     })
   ];
 
@@ -1311,6 +1409,8 @@
       if (!translate) throw new Error('Не найден перевод условия: ' + family.title);
       return {
         ...generated,
+        // Each task family has ten numeric variants, spread across the three practice levels.
+        difficulty: variant < 3 ? 'easy' : variant < 7 ? 'medium' : 'hard',
         promptRu: generated.prompt,
         promptEn: translate(generated.prompt),
         id: sourceGroup + '-' + (index + 1) + '-' + (variant + 1),

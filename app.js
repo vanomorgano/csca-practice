@@ -22,6 +22,12 @@
   const examDuration = 60 * 60 * 1000;
   const questionDuration = examDuration / examSize;
   const reviewIntervals = [15 * 60 * 1000, 24 * 60 * 60 * 1000, 3 * 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000];
+  const customDifficultyLevels = {
+    any: { label: 'Все уровни', note: 'Можно тренироваться на заданиях всех уровней.' },
+    easy: { label: 'Лёгкая', note: 'В каждом типе заданий используются числовые варианты 1–3.' },
+    medium: { label: 'Средняя', note: 'В каждом типе заданий используются числовые варианты 4–7.' },
+    hard: { label: 'Сложная', note: 'В каждом типе заданий используются числовые варианты 8–10.' }
+  };
 
   const formulaCards = [
     { id: 'set-operations', group: 'sets', title: 'Операции над множествами', formula: 'A ∪ B · A ∩ B · Aᶜ', explanation: 'A ∪ B содержит элементы хотя бы одного множества; A ∩ B — общие элементы; Aᶜ — элементы универсального множества, не входящие в A.', example: 'Если A = {1, 2} и B = {2, 3}, то A ∪ B = {1, 2, 3}, а A ∩ B = {2}.' },
@@ -343,12 +349,15 @@
 
   function selectedCustomQuestions() {
     const groups = new Set(Array.from(document.querySelectorAll('input[name="customTopic"]:checked'), input => input.value));
-    return questions.filter(item => groups.has(item.group));
+    const difficulty = byId('customDifficulty').value;
+    return questions.filter(item => groups.has(item.group) && (difficulty === 'any' || item.difficulty === difficulty));
   }
 
   function updateCustomAvailable() {
     const available = selectedCustomQuestions().length;
-    byId('customAvailable').textContent = available + ' заданий доступно';
+    const level = customDifficultyLevels[byId('customDifficulty').value] || customDifficultyLevels.any;
+    byId('customAvailable').textContent = 'Доступно: ' + available;
+    byId('customDifficultyNote').textContent = level.note;
     byId('startCustomBtn').disabled = available === 0;
   }
 
@@ -361,9 +370,10 @@
     const requested = Math.max(1, Number.parseInt(byId('customQuestionCount').value, 10) || 20);
     const count = Math.min(requested, pool.length);
     const durationMinutes = Number.parseInt(byId('customDuration').value, 10) || 0;
+    const level = customDifficultyLevels[byId('customDifficulty').value] || customDifficultyLevels.any;
     byId('customQuestionCount').value = count;
     byId('customPracticeDialog').close();
-    start(pool, 'Своя тренировка', durationMinutes > 0, 'home', { count, durationMinutes });
+    start(pool, 'Своя тренировка · ' + level.label, durationMinutes > 0, 'home', { count, durationMinutes });
   }
 
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
@@ -1103,6 +1113,7 @@
     document.querySelectorAll('input[name="customTopic"]').forEach(input => { input.checked = false; });
     updateCustomAvailable();
   });
+  byId('customDifficulty').addEventListener('change', updateCustomAvailable);
   byId('startCustomBtn').addEventListener('click', startCustomPractice);
   byId('examStartBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true, 'exams'));
   byId('nextBtn').addEventListener('click', next);
