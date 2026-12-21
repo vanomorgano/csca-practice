@@ -7,11 +7,11 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=5">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="manifest" href="manifest.json?v=6">
+  <link rel="stylesheet" href="style.css?v=6">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=5"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="questions.js?v=6"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <div class="shell">
@@ -40,6 +40,7 @@
             <span class="plot-formula">y = x²</span>
           </div>
         </section>
+        <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
 
         <section class="mode-section" aria-labelledby="modeTitle">
           <div class="section-heading-line">
@@ -54,6 +55,11 @@
             <button type="button" class="mode-card mode-mock" id="mockBtn">
               <span class="mode-icon" aria-hidden="true"><i class="clock-icon"></i></span>
               <span class="mode-copy"><strong>Пробный экзамен</strong><small>48 вопросов · 60 мин</small></span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="mode-card mode-custom" id="customBtn">
+              <span class="mode-icon" aria-hidden="true">☷</span>
+              <span class="mode-copy"><strong>Своя тренировка</strong><small>Выбери темы, число задач и время</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
           </div>
@@ -119,9 +125,27 @@
           <button type="button" class="row-button" id="deferredBtn">
             <span>Отложенные задания</span><strong id="deferredCount">0</strong><span aria-hidden="true">→</span>
           </button>
+          <button type="button" class="row-button review-row" id="reviewDueBtn" disabled>
+            <span>Умное повторение</span><strong id="reviewDueCount">0</strong><span aria-hidden="true">→</span>
+          </button>
+          <p class="review-hint" id="reviewHint">После ошибки задание вернётся в повторение по расписанию.</p>
+          <button type="button" class="row-button" id="favoritesBtn">
+            <span>Избранное</span><strong id="favoriteCount">0</strong><span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="row-button" id="historyBtn">
+            <span>История пробников</span><strong id="historyCount">0</strong><span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="row-button" id="referenceBtn">
+            <span>Справочник формул и теории</span><span aria-hidden="true">→</span>
+          </button>
           <button type="button" class="row-button reset-open-button" id="resetProgressBtn">
             <span>Сбросить прогресс</span><span aria-hidden="true">↺</span>
           </button>
+        </section>
+        <section class="panel topic-stats-panel" aria-labelledby="topicStatsTitle">
+          <h2 id="topicStatsTitle" class="section-title">Статистика по темам</h2>
+          <p class="panel-note">Ответы и точность отдельно для каждой темы.</p>
+          <div id="topicStats" class="topic-stats"></div>
         </section>
         <p id="resetStatus" class="reset-status" role="status" aria-live="polite" hidden></p>
         <section class="panel resource-panel" aria-labelledby="resourcesTitle">
@@ -166,7 +190,10 @@
           <h1 id="prompt" tabindex="-1"></h1>
           <div class="prompt-tools">
             <span class="prompt-language" id="promptLanguage">Вопрос на английском</span>
-            <button type="button" class="translate-button" id="translateBtn">Перевести на русский</button>
+            <div class="prompt-actions">
+              <button type="button" class="favorite-toggle" id="favoriteQuestionBtn" aria-pressed="false" aria-label="Добавить задание в избранное">☆</button>
+              <button type="button" class="translate-button" id="translateBtn">Перевести на русский</button>
+            </div>
           </div>
 
           <details class="disclosure theory" id="theory">
@@ -181,7 +208,7 @@
           <p class="feedback" id="feedback" role="status" hidden></p>
 
           <details class="disclosure solution" id="solution" hidden>
-            <summary><span class="disclosure-icon" aria-hidden="true">↳</span> Посмотреть решение</summary>
+            <summary><span class="disclosure-icon" aria-hidden="true">↳</span> Посмотреть подробное решение</summary>
             <div class="disclosure-body"><ol id="solutionText"></ol><p id="solutionAnswer"></p></div>
           </details>
 
@@ -253,22 +280,72 @@
       <h2 id="resetTitle">Сброс прогресса</h2>
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
-    <p id="resetDescription" class="dialog-note">Будут сброшены количество ответов, точность и серия дней. Ошибки и отложенные задания останутся. Это действие нельзя отменить.</p>
+    <p id="resetDescription" class="dialog-note">Будут сброшены общая статистика и статистика по темам. История пробников, ошибки, повторения, отложенные задания и избранное останутся. Это действие нельзя отменить.</p>
     <fieldset class="reset-options">
       <legend>Что сбросить?</legend>
       <label class="reset-option">
         <input id="resetStatsRadio" type="radio" name="resetScope" value="stats" checked>
-        <span><strong>Только статистику</strong><small>Количество ответов, точность и серию дней. Ошибки и отложенные задания сохранятся.</small></span>
+        <span><strong>Только статистику</strong><small>Общие результаты и статистику по темам. История, ошибки, повторения и избранное сохранятся.</small></span>
       </label>
       <label class="reset-option">
         <input id="resetAllRadio" type="radio" name="resetScope" value="all">
-        <span><strong>Весь прогресс</strong><small>Статистику, список ошибок и отложенные задания. Язык условий останется прежним.</small></span>
+        <span><strong>Весь прогресс</strong><small>Статистику, историю, ошибки, повторения, отложенные задания и избранное. Язык условий останется прежним.</small></span>
       </label>
     </fieldset>
     <div class="reset-dialog-actions">
       <button type="button" class="secondary-button" id="cancelResetBtn">Отмена</button>
       <button type="button" class="primary-button reset-confirm" id="confirmResetBtn">Сбросить статистику</button>
     </div>
+  </dialog>
+
+  <dialog id="customPracticeDialog" aria-labelledby="customPracticeTitle">
+    <div class="dialog-heading">
+      <h2 id="customPracticeTitle">Своя тренировка</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <p class="dialog-note">Выбери темы. Задания перемешаются, повторы внутри тренировки исключены.</p>
+    <div class="custom-select-tools">
+      <button type="button" class="text-button" id="selectAllTopics">Выбрать все</button>
+      <button type="button" class="text-button" id="clearTopics">Снять выбор</button>
+      <span id="customAvailable" class="custom-available"></span>
+    </div>
+    <fieldset id="customTopicChoices" class="custom-topic-choices"><legend>Темы</legend></fieldset>
+    <div class="custom-settings">
+      <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="700" step="1" value="20" inputmode="numeric"></label>
+      <label>Общий таймер<select id="customDuration"><option value="0">Без ограничения</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">60 минут</option></select></label>
+    </div>
+    <button type="button" class="primary-button" id="startCustomBtn">Начать тренировку <span aria-hidden="true">→</span></button>
+  </dialog>
+
+  <dialog id="favoritesDialog" aria-labelledby="favoritesTitle">
+    <div class="dialog-heading">
+      <h2 id="favoritesTitle">Избранное</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <p id="favoritesEmpty" class="dialog-note">Сохраняй задания и формулы звёздочкой — они появятся здесь.</p>
+    <button type="button" class="primary-button" id="practiceFavorites" hidden>Тренировать сохранённые задания <span aria-hidden="true">→</span></button>
+    <section class="favorites-section"><h3>Задания</h3><ul id="favoriteQuestionsList" class="saved-list"></ul></section>
+    <section class="favorites-section"><h3>Формулы и теория</h3><ul id="favoriteFormulasList" class="saved-list"></ul></section>
+  </dialog>
+
+  <dialog id="referenceDialog" aria-labelledby="referenceTitle">
+    <div class="dialog-heading">
+      <h2 id="referenceTitle">Формулы и теория</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <label class="search-label" for="referenceSearch">Поиск по теме или формуле</label>
+    <input id="referenceSearch" class="search-input" type="search" placeholder="Например: вероятность, производная…" autocomplete="off">
+    <p id="referenceResultCount" class="dialog-note"></p>
+    <div id="referenceList" class="reference-list"></div>
+  </dialog>
+
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <div class="dialog-heading">
+      <h2 id="historyTitle">История пробников</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <p id="historyEmpty" class="dialog-note">Завершённые пробники будут сохраняться здесь на этом устройстве.</p>
+    <div id="historyList" class="history-list"></div>
   </dialog>
 </body>
 </html>
