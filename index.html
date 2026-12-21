@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=20">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="manifest" href="manifest.json?v=24">
+  <link rel="stylesheet" href="style.css?v=24">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=20"></script>
-  <script defer src="vocabulary.js?v=20"></script>
-  <script defer src="app.js?v=20"></script>
+  <script defer src="questions.js?v=24"></script>
+  <script defer src="vocabulary.js?v=24"></script>
+  <script defer src="app.js?v=24"></script>
 </head>
 <body>
   <div class="shell">
@@ -70,7 +70,7 @@
             </button>
             <button type="button" class="mode-card mode-custom" id="customBtn">
               <span class="mode-icon" aria-hidden="true">☷</span>
-              <span class="mode-copy"><strong>Своя тренировка</strong><small>Темы, уровень и время</small></span>
+              <span class="mode-copy"><strong>Своя тренировка</strong><small>Темы или тип, сложность и время</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
           </div>
@@ -81,6 +81,11 @@
           <span><strong>Мой прогресс</strong><small><span id="homeDone">0</span> ответов · точность <span id="homeAccuracy">—</span></small></span>
           <span class="home-progress-arrow" aria-hidden="true">›</span>
         </button>
+        <section class="daily-plan panel" aria-labelledby="dailyPlanTitle">
+          <div class="daily-plan-heading"><div><p class="eyebrow">ПЛАН ПО ТВОИМ РЕЗУЛЬТАТАМ</p><h2 id="dailyPlanTitle" class="section-title">План на сегодня</h2></div><span id="dailyPlanDate" class="daily-plan-date"></span></div>
+          <p id="dailyPlanSummary" class="panel-note"></p>
+          <div id="dailyPlanItems" class="daily-plan-items"></div>
+        </section>
         <section class="word-home-card" aria-labelledby="wordHomeTitle">
           <div class="word-home-heading">
             <div><p class="eyebrow">ENGLISH · СЛОВА</p><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
@@ -138,6 +143,7 @@
           <h1 id="referenceTitle" tabindex="-1">Справочник</h1>
           <p>Формулы, понятные алгоритмы, примеры и ограничения применения. Для производных также собраны частые ошибки и ловушки.</p>
         </header>
+        <button type="button" class="formula-practice-launch" id="formulaPracticeBtn"><span class="mode-icon" aria-hidden="true">ƒ</span><span><strong>Тренажёр формул</strong><small>Вспоминай, открывай и отмечай для повторения</small></span><span aria-hidden="true">→</span></button>
         <section class="panel reference-tools" aria-label="Поиск в справочнике">
           <label class="search-label" for="referenceSearch">Поиск по теме, формуле или примеру</label>
           <input id="referenceSearch" class="search-input" type="search" placeholder="Например: вероятность, производная, inverse…" autocomplete="off">
@@ -249,6 +255,7 @@
           <button type="button" class="skip-button" id="skipBtn">
             <span>Отложить и дальше</span><span aria-hidden="true">→</span>
           </button>
+          <button type="button" class="question-report-button" id="reportQuestionBtn">Сообщить о проблеме в задании</button>
           <p class="feedback" id="feedback" role="status" hidden></p>
 
           <details class="disclosure solution" id="solution" hidden>
@@ -276,6 +283,11 @@
           <button type="button" class="secondary-button result-history" id="resultHistoryBtn" hidden>
             Посмотреть ответы и решения <span aria-hidden="true">→</span>
           </button>
+          <section id="examReview" class="exam-review" hidden aria-labelledby="examReviewTitle">
+            <div class="exam-review-heading"><div><p class="eyebrow">РАЗБОР ПОСЛЕ ПРОБНИКА</p><h2 id="examReviewTitle">Все задания и решения</h2></div><button type="button" class="text-button" id="examReviewToggle">Раскрыть все</button></div>
+            <p id="examReviewSummary" class="panel-note"></p>
+            <div id="examReviewList" class="exam-review-list"></div>
+          </section>
           <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>
         </article>
       </section>
@@ -370,16 +382,16 @@
       <h2 id="resetTitle">Сброс прогресса</h2>
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
-    <p id="resetDescription" class="dialog-note">Будут сброшены общая статистика и статистика по темам. История пробников, ошибки, повторения, отложенные задания и избранное останутся. Это действие нельзя отменить.</p>
+      <p id="resetDescription" class="dialog-note">Будут сброшены общая статистика и статистика по темам. План на сегодня будет подобран заново; история, ошибки, повторения, отложенные задания и избранное останутся. Это действие нельзя отменить.</p>
     <fieldset class="reset-options">
       <legend>Что сбросить?</legend>
       <label class="reset-option">
         <input id="resetStatsRadio" type="radio" name="resetScope" value="stats" checked>
-        <span><strong>Только статистику</strong><small>Общие результаты и статистику по темам. История, ошибки, повторения и избранное сохранятся.</small></span>
+        <span><strong>Только статистику</strong><small>Общие результаты и статистику по темам; план на сегодня будет подобран заново. История, задания на повторение и избранное сохранятся.</small></span>
       </label>
       <label class="reset-option">
         <input id="resetAllRadio" type="radio" name="resetScope" value="all">
-        <span><strong>Весь прогресс</strong><small>Статистику, историю, ошибки, повторения, отложенные задания и избранное. Язык условий останется прежним.</small></span>
+        <span><strong>Весь прогресс</strong><small>Статистику, историю, ошибки, расписания формул и заданий, отложенные задания, план и избранное. Язык условий останется прежним.</small></span>
       </label>
     </fieldset>
     <div class="reset-dialog-actions">
@@ -393,19 +405,54 @@
       <h2 id="customPracticeTitle">Своя тренировка</h2>
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
-    <p class="dialog-note">Выбери темы и сложность. Уровень определяется способом решения. Внутри тренировки вопросы не повторяются.</p>
+    <p class="dialog-note">Выбери темы или один тип задачи, уровень, число вопросов и время. Уровень определяется способом решения; вопросы не повторяются.</p>
     <div class="custom-select-tools">
       <button type="button" class="text-button" id="selectAllTopics">Выбрать все</button>
       <button type="button" class="text-button" id="clearTopics">Снять выбор</button>
       <span id="customAvailable" class="custom-available"></span>
     </div>
+    <div class="pool-mode-switch" role="group" aria-label="Что тренировать">
+      <button type="button" class="pool-mode-button is-active" data-pool-mode="topic" aria-pressed="true">Выбрать темы</button>
+      <button type="button" class="pool-mode-button" data-pool-mode="lesson" aria-pressed="false">Тип задачи</button>
+    </div>
     <fieldset id="customTopicChoices" class="custom-topic-choices"><legend>Темы</legend></fieldset>
+    <fieldset id="customLessonChoices" class="custom-topic-choices" hidden><legend>Тип задачи</legend></fieldset>
     <div class="custom-settings">
       <label class="custom-difficulty-setting">Сложность<select id="customDifficulty"><option value="any">Любая</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select><small id="customDifficultyNote">Будут доступны варианты всех уровней для выбранных тем.</small></label>
       <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="890" step="1" value="20" inputmode="numeric"></label>
-      <label>Общий таймер<select id="customDuration"><option value="0">Без ограничения</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">60 минут</option></select></label>
+      <label>Общее время<select id="customDuration"><option value="0">Без ограничений</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">60 минут</option><option value="custom">Своё время</option></select></label>
+      <label id="customDurationField" hidden>Своё время, минут<input id="customDurationMinutes" type="number" min="1" max="10080" step="1" value="20" inputmode="numeric"><small>Можно задать от 1 минуты до 7 дней.</small></label>
     </div>
     <button type="button" class="primary-button" id="startCustomBtn">Начать тренировку <span aria-hidden="true">→</span></button>
+  </dialog>
+
+  <dialog id="reportDialog" aria-labelledby="reportTitle">
+    <div class="dialog-heading"><h2 id="reportTitle">Сообщить о проблеме</h2><form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form></div>
+    <p id="reportQuestion" class="dialog-note"></p>
+    <label class="report-type-label">Что заметил<select id="reportType"><option>Похоже, неправильный ответ</option><option>Ошибка или опечатка в условии</option><option>В решении не хватает шага</option><option>Проблема с отображением</option><option>Другое</option></select></label>
+    <label class="report-note-label">Подробности<textarea id="reportNote" rows="4" maxlength="800" placeholder="Напиши, что именно стоит проверить"></textarea></label>
+    <p id="reportStatus" class="report-status" role="status" hidden></p>
+    <pre id="reportCopyFallback" class="report-copy-fallback" hidden></pre>
+    <div class="report-actions"><button type="button" class="secondary-button" id="copyReportBtn">Скопировать описание</button><a class="primary-button" id="openIssueBtn" target="_blank" rel="noopener">Открыть форму сообщения <span aria-hidden="true">→</span></a></div>
+  </dialog>
+
+  <dialog id="formulaPracticeDialog" aria-labelledby="formulaPracticeTitle">
+    <div class="dialog-heading"><h2 id="formulaPracticeTitle">Тренажёр формул</h2><form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form></div>
+    <p id="formulaDeckProgress" class="dialog-note"></p>
+    <article id="formulaFlashcard" class="formula-flashcard">
+      <p id="formulaFlashcardTopic" class="eyebrow"></p>
+      <h3 id="formulaFlashcardTitle"></h3>
+      <p id="formulaFlashcardPrompt">Вспомни формулу и нажми «Показать формулу».</p>
+      <div id="formulaFlashcardAnswer" class="reference-formula" hidden></div>
+      <p id="formulaFlashcardExplanation" class="reference-explanation" hidden></p>
+    </article>
+    <p id="formulaDone" class="formula-done" role="status" hidden>Формулы на сегодня повторены. Можно начать ещё один круг или закрыть тренажёр.</p>
+    <button type="button" class="primary-button" id="revealFormulaBtn">Показать формулу</button>
+    <button type="button" class="secondary-button" id="formulaRestartBtn" hidden>Начать ещё раз</button>
+    <div id="formulaRecallActions" class="formula-recall-actions" hidden>
+      <button type="button" class="word-unknown-button" id="formulaForgotBtn">Повторить позже</button>
+      <button type="button" class="word-know-button" id="formulaRememberedBtn">Помню</button>
+    </div>
   </dialog>
 
   <dialog id="favoritesDialog" aria-labelledby="favoritesTitle">

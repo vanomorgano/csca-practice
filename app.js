@@ -16,6 +16,9 @@
   const examHistoryKey = 'cscaExamHistory';
   const wordStatsKey = 'cscaEnglishWordStats';
   const wordReviewKey = 'cscaEnglishWordReview';
+  const formulaRecallKey = 'cscaFormulaRecall';
+  const dailyPlanKey = 'cscaDailyPlan';
+  const questionReportsKey = 'cscaQuestionReports';
   const wordBank = Array.isArray(window.CSCAWords) ? window.CSCAWords : [];
   const wordById = new Map(wordBank.map(item => [item.id, item]));
   const examSize = 48;
@@ -131,6 +134,9 @@
   let wordReview = readWordReview();
   let wordSession = null;
   let wordSwipe = null;
+  let formulaSession = null;
+  let reportItem = null;
+  let poolMode = 'topic';
 
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); }
@@ -236,7 +242,7 @@
     }
   }
 
-  function startWordSession(deck, onlyIds = null) {
+  function startWordSession(deck, onlyIds = null, dailyPlanTaskId = null) {
     const deckItems = wordBank.filter(item => item.deck === deck);
     const chosenIds = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
     const reviewItems = shuffle(deckItems.filter(item => wordReview[item.id] && (!chosenIds || chosenIds.has(item.id))));
@@ -244,7 +250,7 @@
     const cards = reviewItems.concat(freshItems).slice(0, Math.min(10, deckItems.length));
     if (!cards.length) return;
 
-    wordSession = { deck, cards, index: 0, correct: 0, missedIds: [], judged: false };
+    wordSession = { deck, cards, index: 0, correct: 0, missedIds: [], judged: false, dailyPlanTaskId };
     active = null;
     stopClock();
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
@@ -271,6 +277,10 @@
     byId('wordSessionCard').hidden = finished;
     byId('wordResultCard').hidden = !finished;
     if (finished) {
+      if (wordSession.dailyPlanTaskId) {
+        markDailyPlanTaskComplete(wordSession.dailyPlanTaskId);
+        wordSession.dailyPlanTaskId = null;
+      }
       const total = wordSession.cards.length;
       byId('wordResultSummary').textContent = `Ввёл или вспомнил правильно ${wordSession.correct} из ${total}. Отложено на повторение: ${wordSession.missedIds.length}.`;
       byId('wordResultReviewBtn').hidden = wordSession.missedIds.length === 0;
@@ -404,7 +414,9 @@
 
   function renderCustomTopics() {
     const container = byId('customTopicChoices');
+    const lessons = byId('customLessonChoices');
     container.replaceChildren(create('legend', '', 'Темы'));
+    lessons.replaceChildren(create('legend', '', 'Тип задачи'));
     for (const module of modules) {
       const heading = create('h3', 'custom-module-title', module.displayTitle);
       container.append(heading);
@@ -421,13 +433,30 @@
         container.append(label);
       }
     }
+    const families = new Map();
+    for (const item of questions) {
+      if (!families.has(item.lesson)) families.set(item.lesson, item);
+    }
+    for (const [title, item] of families) {
+      const label = create('label', 'custom-topic-option');
+      const input = create('input');
+      input.type = 'checkbox';
+      input.name = 'customLesson';
+      input.value = title;
+      input.addEventListener('change', updateCustomAvailable);
+      const count = questions.filter(question => question.lesson === title).length;
+      label.append(input, create('span', '', title), create('small', '', String(count)));
+      lessons.append(label);
+    }
     updateCustomAvailable();
   }
 
   function selectedCustomQuestions() {
-    const groups = new Set(Array.from(document.querySelectorAll('input[name="customTopic"]:checked'), input => input.value));
+    const selected = poolMode === 'topic'
+      ? new Set(Array.from(document.querySelectorAll('input[name="customTopic"]:checked'), input => input.value))
+      : new Set(Array.from(document.querySelectorAll('input[name="customLesson"]:checked'), input => input.value));
     const difficulty = byId('customDifficulty').value;
-    return questions.filter(item => groups.has(item.group) && (difficulty === 'any' || item.difficulty === difficulty));
+    return questions.filter(item => selected.has(poolMode === 'topic' ? item.group : item.lesson) && (difficulty === 'any' || item.difficulty === difficulty));
   }
 
   function updateCustomAvailable() {
@@ -448,11 +477,21 @@
     }
     const requested = Math.max(1, Number.parseInt(byId('customQuestionCount').value, 10) || 20);
     const count = Math.min(requested, pool.length);
-    const durationMinutes = Number.parseInt(byId('customDuration').value, 10) || 0;
+    const selectedDuration = byId('customDuration').value;
+    const customDurationInput = byId('customDurationMinutes');
+    const durationMinutes = selectedDuration === 'custom'
+      ? Number(customDurationInput.value)
+      : Number.parseInt(selectedDuration, 10) || 0;
+    if (selectedDuration === 'custom' && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 10080)) {
+      byId('customAvailable').textContent = 'Укажи целое число минут от 1 до 10 080.';
+      customDurationInput.focus();
+      return;
+    }
     const level = customDifficultyLevels[byId('customDifficulty').value] || customDifficultyLevels.any;
     byId('customQuestionCount').value = count;
     byId('customPracticeDialog').close();
-    start(pool, 'Своя тренировка · ' + level.label, durationMinutes > 0, 'home', { count, durationMinutes });
+    const poolName = poolMode === 'lesson' ? 'Тип задачи' : 'темы';
+    start(pool, 'Своя тренировка · ' + poolName + ' · ' + level.label, durationMinutes > 0, 'home', { count, durationMinutes });
   }
 
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
@@ -484,7 +523,8 @@
       startedAt: Date.now(),
       questionStartedAt: 0,
       questionDeadline: 0,
-      responses: []
+      responses: [],
+      dailyPlanTaskId: options.dailyPlanTaskId || null
     };
 
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
@@ -659,18 +699,21 @@
   }
 
   function finish(timeUp = false) {
-    const { answered, correct, deck, timed, examMode, skipped, startedAt, responses, label } = active;
+    const { answered, correct, deck, timed, examMode, skipped, startedAt, responses, label, dailyPlanTaskId } = active;
+    let completedExam = null;
     if (timed) {
       const byQuestion = new Map(responses.map(response => [response.id, response]));
       const savedAnswers = deck.map(item => {
         const response = byQuestion.get(item.id);
         return { id: item.id, status: response?.status || 'unanswered', selected: response?.selected || '', elapsedMs: response?.elapsedMs || 0 };
       });
-      examHistory.unshift({ id: String(startedAt), label, startedAt, finishedAt: Date.now(), durationMs: Date.now() - startedAt, correct, answered, skipped, total: deck.length, answers: savedAnswers });
+      completedExam = { id: String(startedAt), label, startedAt, finishedAt: Date.now(), durationMs: Date.now() - startedAt, correct, answered, skipped, total: deck.length, answers: savedAnswers };
+      examHistory.unshift(completedExam);
       examHistory.splice(30);
       save(examHistoryKey, examHistory);
       byId('historyCount').textContent = examHistory.length;
     }
+    if (dailyPlanTaskId) markDailyPlanTaskComplete(dailyPlanTaskId);
     active = null;
     stopClock();
     byId('examClock').hidden = true;
@@ -685,6 +728,8 @@
     byId('resultAnswered').textContent = answered;
     byId('resultSkipped').textContent = skipped;
     byId('resultHistoryBtn').hidden = !timed;
+    byId('examReview').hidden = !examMode;
+    if (examMode && completedExam) paintExamReview(completedExam);
     byId('resultDeferred').hidden = deferred.size === 0;
     byId('resultDeferredCount').textContent = deferred.size;
     focusAtTop(byId('resultTitle'));
@@ -1011,6 +1056,137 @@
     byId('historyDialog').showModal();
   }
 
+  function openQuestionReport(item = active?.deck[active.index]) {
+    if (!item) return;
+    reportItem = item;
+    byId('reportQuestion').textContent = getPrompt(item);
+    byId('reportNote').value = '';
+    byId('reportStatus').hidden = true;
+    byId('reportCopyFallback').hidden = true;
+    byId('reportCopyFallback').textContent = '';
+    updateIssueLink();
+    byId('reportDialog').showModal();
+  }
+
+  function updateIssueLink() {
+    const item = reportItem;
+    if (!item) return;
+    const title = encodeURIComponent('CSCA question report · ' + item.lesson);
+    const body = encodeURIComponent('Question ID: ' + item.id + '\nTopic: ' + item.lesson + '\nQuestion: ' + getPrompt(item) + '\nType: ' + byId('reportType').value + '\n\nDetails:\n' + byId('reportNote').value);
+    byId('openIssueBtn').href = 'https://github.com/vanomorgano/csca-practice/issues/new?title=' + title + '&body=' + body;
+  }
+
+  function reportText() {
+    const item = reportItem;
+    return item
+      ? 'CSCA · ' + item.lesson + '\nID: ' + item.id + '\nУсловие: ' + getPrompt(item) + '\nПроблема: ' + byId('reportType').value + '\n' + byId('reportNote').value
+      : '';
+  }
+
+  function startFormulaPractice(includeAll = false) {
+    const saved = load(formulaRecallKey) || {};
+    const shuffled = shuffle(formulaCards);
+    const unseen = shuffled.filter(card => !saved[card.id]);
+    const due = shuffled.filter(card => saved[card.id] && (!Number.isFinite(saved[card.id].nextAt) || saved[card.id].nextAt <= Date.now()));
+    const later = shuffled.filter(card => saved[card.id] && saved[card.id].nextAt > Date.now());
+    formulaSession = { cards: includeAll ? due.concat(unseen, later) : due.concat(unseen), index: 0 };
+    byId('formulaDone').hidden = true;
+    byId('formulaFlashcard').hidden = false;
+    byId('formulaRestartBtn').hidden = true;
+    showFormulaCard();
+    if (!byId('formulaPracticeDialog').open) byId('formulaPracticeDialog').showModal();
+  }
+
+  function showFormulaCard() {
+    if (!formulaSession) return;
+    if (formulaSession.index >= formulaSession.cards.length) {
+      byId('formulaFlashcard').hidden = true;
+      byId('formulaDeckProgress').textContent = 'Повторение завершено';
+      byId('formulaDone').textContent = formulaSession.cards.length
+        ? 'Все формулы, запланированные на сейчас, повторены. Можно начать ещё один круг или закрыть тренажёр.'
+        : 'Новых формул и повторений на сейчас нет. Можно начать ещё один круг.';
+      byId('formulaDone').hidden = false;
+      byId('revealFormulaBtn').hidden = true;
+      byId('formulaRecallActions').hidden = true;
+      byId('formulaRestartBtn').hidden = false;
+      return;
+    }
+    const card = formulaSession.cards[formulaSession.index];
+    byId('formulaDeckProgress').textContent = (formulaSession.index + 1) + ' из ' + formulaSession.cards.length + ' формул';
+    const group = topicLookup.get(card.group);
+    byId('formulaFlashcardTopic').textContent = (group?.title || card.group) + (group?.translation ? ' · ' + group.translation : '');
+    byId('formulaFlashcardTitle').textContent = card.title;
+    byId('formulaFlashcardPrompt').hidden = false;
+    byId('formulaFlashcardAnswer').textContent = card.formula;
+    byId('formulaFlashcardAnswer').hidden = true;
+    byId('formulaFlashcardExplanation').textContent = card.explanation + ' Пример: ' + card.example;
+    byId('formulaFlashcardExplanation').hidden = true;
+    byId('revealFormulaBtn').hidden = false;
+    byId('formulaRecallActions').hidden = true;
+  }
+
+  function rateFormula(remembered) {
+    if (!formulaSession) return;
+    const card = formulaSession.cards[formulaSession.index];
+    const stored = load(formulaRecallKey) || {};
+    stored[card.id] = { remembered, seenAt: Date.now(), nextAt: Date.now() + (remembered ? 3 : 1) * 86400000 };
+    save(formulaRecallKey, stored);
+    formulaSession.index++;
+    showFormulaCard();
+  }
+
+  function paintExamReview(entry) {
+    const list = byId('examReviewList');
+    let correctCount = 0;
+    const byModule = new Map();
+    list.replaceChildren(...entry.answers.map((response, index) => {
+      const item = questionById.get(response.id);
+      if (!item) return create('article', 'exam-review-item');
+      const current = byModule.get(item.module) || { total: 0, correct: 0 };
+      current.total++;
+      if (response.status === 'correct') {
+        current.correct++;
+        correctCount++;
+      }
+      byModule.set(item.module, current);
+      const card = create('details', 'exam-review-item');
+      card.open = index === 0;
+      const summary = create('summary', 'exam-review-summary');
+      const title = create('span', 'exam-review-copy');
+      title.append(create('strong', '', (index + 1) + '. ' + item.lesson), create('small', '', response.status === 'correct' ? 'Верно' : response.status === 'wrong' ? 'Ошибка' : response.status === 'skipped' ? 'Отложено' : 'Без ответа'));
+      summary.append(title, create('span', 'exam-review-arrow', '⌄'));
+      card.append(summary);
+      const body = create('div', 'exam-review-body');
+      const prompt = create('p', 'exam-review-prompt');
+      renderMathText(prompt, getPrompt(item));
+      body.append(prompt);
+      if (response.selected) {
+        const selected = create('p', 'exam-review-selected');
+        renderMathText(selected, 'Твой ответ: ' + response.selected);
+        body.append(selected);
+      }
+      const rightAnswer = create('p', 'exam-review-answer');
+      renderMathText(rightAnswer, 'Правильный ответ: ' + item.answer);
+      body.append(rightAnswer);
+      body.append(create('h3', '', 'Решение по шагам'));
+      const steps = create('ol');
+      fillList(steps, item.solution);
+      body.append(steps);
+      const report = create('button', 'question-report-button', 'Сообщить о проблеме в этом задании');
+      report.type = 'button';
+      report.addEventListener('click', () => openQuestionReport(item));
+      body.append(report);
+      card.append(body);
+      return card;
+    }));
+    byId('examReviewSummary').textContent = Array.from(byModule.entries())
+      .map(([moduleId, result]) => {
+        const module = modules.find(entryModule => entryModule.id === moduleId);
+        return (module?.displayTitle || moduleId) + ' · ' + result.correct + '/' + result.total;
+      }).join('   ·   ') + '   ·   всего верно ' + correctCount + '/' + entry.total;
+    byId('examReviewToggle').textContent = 'Раскрыть все';
+  }
+
   function paintStats() {
     byId('done').textContent = stats.done;
     byId('accuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
@@ -1024,6 +1200,74 @@
     byId('historyCount').textContent = examHistory.length;
     paintTopicStats();
     paintReviewQueue();
+    paintDailyPlan();
+  }
+
+  function paintDailyPlan() {
+    const today = localDay();
+    const saved = load(dailyPlanKey);
+    const completed = saved?.date === today && Array.isArray(saved.completed) ? new Set(saved.completed) : new Set();
+    byId('dailyPlanDate').textContent = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(new Date());
+    const groups = modules.flatMap(module => module.groups.map(group => {
+      const progress = stats.byTopic[group.id] || { done: 0, correct: 0 };
+      const done = nonNegativeInt(progress.done);
+      return { ...group, done, accuracy: done ? nonNegativeInt(progress.correct) / done : 0 };
+    }));
+    const attempted = groups.filter(group => group.done >= 3);
+    const weak = (attempted.length ? attempted : groups.filter(group => group.done > 0))
+      .sort((left, right) => left.accuracy - right.accuracy || left.done - right.done);
+    const untouched = groups.filter(group => group.done === 0);
+    const suggestedFirst = weak[0] || untouched[0] || groups[0];
+    const suggestedSecond = weak[1] || untouched.find(group => group.id !== suggestedFirst.id) || groups.find(group => group.id !== suggestedFirst.id) || suggestedFirst;
+    const currentDue = getDueReviewQuestions();
+    const generalAccuracy = wordStats.general.seen ? wordStats.general.correct / wordStats.general.seen : 0;
+    const technicalAccuracy = wordStats.technical.seen ? wordStats.technical.correct / wordStats.technical.seen : 0;
+    const existingPlan = saved?.date === today && saved.plan;
+    const plan = existingPlan || {
+      focusTopicId: suggestedFirst.id,
+      practiceTopicId: suggestedSecond.id,
+      reviewIds: currentDue.map(item => item.id),
+      wordDeck: generalAccuracy <= technicalAccuracy ? 'general' : 'technical'
+    };
+    if (!existingPlan) save(dailyPlanKey, { date: today, completed: Array.from(completed), plan });
+    const firstTopic = groups.find(group => group.id === plan.focusTopicId) || suggestedFirst;
+    const secondTopic = groups.find(group => group.id === plan.practiceTopicId) || suggestedSecond;
+    const due = (Array.isArray(plan.reviewIds) ? plan.reviewIds : []).map(id => questionById.get(id)).filter(Boolean);
+    const tasks = [];
+    if (due.length) tasks.push({ id: 'review', title: 'Вернись к заданиям для повторения', detail: due.length + ' заданий уже пора повторить', action: () => start(due, 'Умное повторение', false, 'home', { dailyPlanTaskId: 'review' }) });
+    tasks.push(
+      { id: 'focus', title: firstTopic.done >= 3 ? 'Укрепи слабую тему · ' + firstTopic.title : 'Разбери новую тему · ' + firstTopic.title, detail: firstTopic.done >= 3 ? Math.round(firstTopic.accuracy * 100) + '% точности на ' + firstTopic.done + ' ответах' : firstTopic.done ? firstTopic.done + ' ответов, пока мало для оценки' : 'Пока нет ответов по этой теме', action: () => start(questions.filter(item => item.group === firstTopic.id), firstTopic.title, false, 'home', { count: 8, dailyPlanTaskId: 'focus' }) },
+      { id: 'practice', title: 'Закрепи ещё одну тему · ' + secondTopic.title, detail: secondTopic.done ? secondTopic.done + ' ответов · ' + Math.round(secondTopic.accuracy * 100) + '% точности' : 'В этой теме ещё нет ответов', action: () => start(questions.filter(item => item.group === secondTopic.id), secondTopic.title, false, 'home', { count: 6, dailyPlanTaskId: 'practice' }) }
+    );
+    const deck = plan.wordDeck === 'technical' ? 'technical' : 'general';
+    const wordAccuracy = wordStats[deck].seen ? Math.round(wordStats[deck].correct * 100 / wordStats[deck].seen) + '% верно' : 'Новые слова без повторов';
+    tasks.push({ id: 'words', title: deck === 'general' ? 'Повтори обычные английские слова' : 'Повтори технические английские слова', detail: wordAccuracy, action: () => startWordSession(deck, null, 'words') });
+    const remaining = tasks.filter(task => !completed.has(task.id)).length;
+    byId('dailyPlanSummary').textContent = attempted.length
+      ? 'Подобран по точности и твоим ответам в каждой теме.'
+      : 'Пока мало ответов, поэтому добавил темы без практики и новые слова. План уточнится по мере занятий.';
+    byId('dailyPlanItems').replaceChildren(...tasks.map(task => {
+      const row = create('div', 'daily-plan-item' + (completed.has(task.id) ? ' is-done' : ''));
+      const copy = create('span', 'daily-plan-copy');
+      copy.append(create('strong', '', task.title), create('small', '', task.detail));
+      const button = create('button', 'daily-plan-action', completed.has(task.id) ? 'Выполнено ✓' : 'Начать →');
+      button.type = 'button';
+      button.disabled = completed.has(task.id);
+      button.addEventListener('click', () => {
+        task.action();
+      });
+      row.append(copy, button);
+      return row;
+    }));
+    byId('dailyPlanTitle').textContent = remaining ? 'План на сегодня · осталось ' + remaining : 'План на сегодня · выполнен';
+  }
+
+  function markDailyPlanTaskComplete(taskId) {
+    const today = localDay();
+    const saved = load(dailyPlanKey);
+    const completed = saved?.date === today && Array.isArray(saved.completed) ? saved.completed : [];
+    if (completed.includes(taskId)) return;
+    save(dailyPlanKey, { date: today, completed: [...completed, taskId], plan: saved?.date === today ? saved.plan : undefined });
   }
 
   function paintTopicStats() {
@@ -1083,8 +1327,8 @@
   function updateResetDescription() {
     const resetAll = byId('resetAllRadio').checked;
     byId('resetDescription').textContent = resetAll
-      ? 'Будут удалены вся статистика, история пробников, ошибки, расписание повторений, отложенные задания, избранное и список английских слов на повторение. Язык условий сохранится. Это действие нельзя отменить.'
-      : 'Будут сброшены общая статистика, статистика по темам и точность тренажёра слов. История, ошибки, повторения, отложенные задания, избранное и очередь английских слов останутся. Это действие нельзя отменить.';
+      ? 'Будут удалены вся статистика, история пробников, ошибки, расписания повторений, отложенные задания, избранное и план на сегодня. Язык условий сохранится. Это действие нельзя отменить.'
+      : 'Будут сброшены общая статистика, статистика по темам и точность тренажёра слов. План на сегодня будет подобран заново; история, ошибки, повторения, отложенные задания, избранное и расписания формул и слов останутся. Это действие нельзя отменить.';
     byId('confirmResetBtn').textContent = resetAll ? 'Сбросить весь прогресс' : 'Сбросить статистику';
   }
 
@@ -1105,6 +1349,7 @@
     save(statsKey, stats);
     wordStats = { technical: { seen: 0, correct: 0 }, general: { seen: 0, correct: 0 } };
     save(wordStatsKey, wordStats);
+    save(dailyPlanKey, null);
 
     if (resetAll) {
       mistakes.clear();
@@ -1118,6 +1363,7 @@
       save(deferredKey, []);
       save(favoritesKey, []);
       save(formulaFavoritesKey, []);
+      save(formulaRecallKey, {});
       save(examHistoryKey, []);
       save(reviewKey, {});
       save(wordReviewKey, wordReview);
@@ -1237,14 +1483,35 @@
   byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен · сбалансированный авторский вариант', true, 'home', { balancedModules: true }));
   byId('customBtn').addEventListener('click', () => byId('customPracticeDialog').showModal());
   byId('selectAllTopics').addEventListener('click', () => {
-    document.querySelectorAll('input[name="customTopic"]').forEach(input => { input.checked = true; });
+    const name = poolMode === 'topic' ? 'customTopic' : 'customLesson';
+    document.querySelectorAll('input[name="' + name + '"]').forEach(input => { input.checked = true; });
     updateCustomAvailable();
   });
   byId('clearTopics').addEventListener('click', () => {
-    document.querySelectorAll('input[name="customTopic"]').forEach(input => { input.checked = false; });
+    const name = poolMode === 'topic' ? 'customTopic' : 'customLesson';
+    document.querySelectorAll('input[name="' + name + '"]').forEach(input => { input.checked = false; });
     updateCustomAvailable();
   });
   byId('customDifficulty').addEventListener('change', updateCustomAvailable);
+  byId('customDuration').addEventListener('change', () => { byId('customDurationField').hidden = byId('customDuration').value !== 'custom'; });
+  document.querySelectorAll('.pool-mode-button').forEach(button => button.addEventListener('click', () => {
+    poolMode = button.dataset.poolMode;
+    for (const option of document.querySelectorAll('.pool-mode-button')) {
+      const selected = option === button;
+      option.classList.toggle('is-active', selected);
+      option.setAttribute('aria-pressed', String(selected));
+    }
+    byId('customTopicChoices').hidden = poolMode !== 'topic';
+    byId('customLessonChoices').hidden = poolMode !== 'lesson';
+    byId('selectAllTopics').textContent = poolMode === 'topic' ? 'Выбрать все темы' : 'Выбрать все типы';
+    byId('clearTopics').textContent = poolMode === 'topic' ? 'Снять выбор' : 'Снять выбор';
+    updateCustomAvailable();
+  }));
+  byId('customQuestionCount').addEventListener('input', () => {
+    const maximum = selectedCustomQuestions().length;
+    byId('customQuestionCount').max = Math.max(1, maximum);
+    if (Number(byId('customQuestionCount').value) > maximum) byId('customQuestionCount').value = maximum || 1;
+  });
   byId('startCustomBtn').addEventListener('click', startCustomPractice);
   byId('nextBtn').addEventListener('click', next);
   byId('skipBtn').addEventListener('click', skipQuestion);
@@ -1264,6 +1531,36 @@
     start(Array.from(favorites, id => questionById.get(id)).filter(Boolean), 'Избранные задания', false, 'profile');
   });
   byId('referenceBtn').addEventListener('click', openReference);
+  byId('formulaPracticeBtn').addEventListener('click', startFormulaPractice);
+  byId('revealFormulaBtn').addEventListener('click', () => {
+    byId('formulaFlashcardPrompt').hidden = true;
+    byId('formulaFlashcardAnswer').hidden = false;
+    byId('formulaFlashcardExplanation').hidden = false;
+    byId('revealFormulaBtn').hidden = true;
+    byId('formulaRecallActions').hidden = false;
+  });
+  byId('formulaForgotBtn').addEventListener('click', () => rateFormula(false));
+  byId('formulaRememberedBtn').addEventListener('click', () => rateFormula(true));
+  byId('formulaRestartBtn').addEventListener('click', () => startFormulaPractice(true));
+  byId('reportQuestionBtn').addEventListener('click', () => openQuestionReport());
+  byId('reportType').addEventListener('change', updateIssueLink);
+  byId('reportNote').addEventListener('input', updateIssueLink);
+  byId('copyReportBtn').addEventListener('click', async () => {
+    const report = reportText();
+    const reports = load(questionReportsKey);
+    const saved = Array.isArray(reports) ? reports : [];
+    saved.push({ id: reportItem.id, text: report, savedAt: Date.now() });
+    save(questionReportsKey, saved.slice(-30));
+    try {
+      await navigator.clipboard.writeText(report);
+      byId('reportStatus').textContent = 'Описание скопировано. Можно вставить его в форму сообщения.';
+    } catch {
+      byId('reportStatus').textContent = 'Не удалось скопировать автоматически. Текст отчёта показан ниже.';
+      byId('reportCopyFallback').textContent = report;
+      byId('reportCopyFallback').hidden = false;
+    }
+    byId('reportStatus').hidden = false;
+  });
   byId('referenceSearch').addEventListener('input', renderReference);
   byId('referenceTopicFilter').addEventListener('change', renderReference);
   byId('historyBtn').addEventListener('click', () => openHistory());
@@ -1358,6 +1655,12 @@
     start(getDeferredQuestions(), 'Отложенные задания');
   });
   byId('resultDeferred').addEventListener('click', () => start(getDeferredQuestions(), 'Отложенные задания', false, lastOriginTab));
+  byId('examReviewToggle').addEventListener('click', () => {
+    const cards = Array.from(byId('examReviewList').querySelectorAll('details'));
+    const expand = cards.some(card => !card.open);
+    cards.forEach(card => { card.open = expand; });
+    byId('examReviewToggle').textContent = expand ? 'Свернуть все' : 'Раскрыть все';
+  });
   document.addEventListener('visibilitychange', updateClocks);
 
   for (const module of modules) {

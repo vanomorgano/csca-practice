@@ -421,6 +421,58 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 }
 .choice-value math { font-size: 1.12em; }
 .result-history { width: 100%; margin-block: 0 12px; }
+.daily-plan { margin-top: 16px; padding: 16px; border-color: #244b3a; background: linear-gradient(135deg, #16271f, #15171a 72%); }
+.daily-plan-heading, .exam-review-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.daily-plan-heading .section-title { margin: 3px 0 0; }
+.daily-plan-date { flex: 0 0 auto; color: #a7d6bc; font-size: 11px; }
+.daily-plan-items { display: grid; gap: 8px; margin-top: 12px; }
+.daily-plan-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 9px; border-top: 1px solid #ffffff12; }
+.daily-plan-copy { display: grid; gap: 3px; min-width: 0; }
+.daily-plan-copy strong { font-size: 13px; line-height: 1.35; }
+.daily-plan-copy small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.daily-plan-action { flex: 0 0 auto; min-height: 35px; padding: 6px 9px; border: 1px solid #315942; border-radius: 10px; color: #b6edcf; background: #193024; font-size: 11px; font-weight: 720; }
+.daily-plan-action:disabled { border-color: #31363a; color: #8c9390; background: #202326; }
+.exam-review { margin-top: 19px; padding-top: 15px; border-top: 1px solid var(--line); }
+.exam-review-heading h2 { margin-top: 3px; font-size: 20px; letter-spacing: -.025em; }
+.exam-review-list { display: grid; gap: 8px; margin-top: 12px; }
+.exam-review-item { overflow: clip; border: 1px solid var(--line); border-radius: 13px; background: var(--card-raised); }
+.exam-review-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 57px; padding: 10px 12px; list-style: none; cursor: pointer; }
+.exam-review-summary::-webkit-details-marker { display: none; }
+.exam-review-copy { display: grid; gap: 3px; }
+.exam-review-copy strong { font-size: 13px; line-height: 1.4; }
+.exam-review-copy small { color: var(--muted); font-size: 11px; }
+.exam-review-arrow { color: var(--accent); transition: transform var(--ease); }
+.exam-review-item[open] .exam-review-arrow { transform: rotate(180deg); }
+.exam-review-body { padding: 0 12px 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.5; }
+.exam-review-prompt { margin-top: 12px; color: var(--text); font-family: "STIX Two Text", "Cambria Math", "Times New Roman", Georgia, serif; font-size: 16px; }
+.exam-review-answer { color: #a8edc5; }
+.exam-review-body h3 { margin-top: 9px; color: var(--text); font-size: 13px; }
+.exam-review-body ol { margin: 6px 0 0; padding-left: 20px; }
+.exam-review-body li + li { margin-top: 6px; }
+.exam-review-body .question-report-button { margin-top: 10px; }
+.question-report-button { display: block; min-height: 39px; margin: 5px auto; padding: 6px 10px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 11px; }
+.question-report-button:hover { color: var(--accent); background: #ffffff08; }
+.pool-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: #111216; }
+.pool-mode-button { min-height: 38px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; font-weight: 650; }
+.pool-mode-button.is-active { color: var(--text); background: #292832; }
+.report-type-label, .report-note-label { display: grid; gap: 6px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.report-type-label select, .report-note-label textarea { width: 100%; min-height: 43px; padding: 10px; border: 1px solid #3a3b42; border-radius: 10px; color: var(--text); background: #111216; font: inherit; font-size: 13px; }
+.report-note-label textarea { resize: vertical; }
+.report-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }
+.report-actions > * { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px; border-radius: 11px; text-align: center; text-decoration: none; font-size: 12px; }
+.report-actions .primary-button { color: #071724; background: #95bdff; }
+.report-copy-fallback { max-height: 180px; margin-top: 9px; padding: 10px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: #111216; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.formula-practice-launch { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0; padding: 13px; border: 1px solid #354c6c; border-radius: 14px; color: var(--text); background: linear-gradient(110deg, #182438, #17171c); text-align: left; }
+.formula-practice-launch .mode-icon { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; color: #b8d5ff; background: #243954; font-size: 20px; }
+.formula-practice-launch > span:nth-child(2) { display: grid; gap: 3px; flex: 1; }
+.formula-practice-launch small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.formula-flashcard { margin: 10px 0 13px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-raised); }
+.formula-flashcard h3 { margin-top: 5px; font-size: 18px; }
+.formula-flashcard .reference-formula { margin-top: 10px; }
+.formula-done { margin: 14px 0; padding: 14px; border: 1px solid #315942; border-radius: 12px; color: #c4f1d8; background: #16271f; font-size: 13px; line-height: 1.5; }
+.formula-done + .secondary-button { margin-bottom: 10px; }
+.formula-recall-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.formula-recall-actions button { min-height: 43px; padding: 8px; font-size: 12px; }
 .feedback { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .feedback strong { color: var(--green); }
 .feedback.is-wrong strong { color: var(--red); }
@@ -617,6 +669,8 @@ dialog::backdrop { background: #090812bc; }
 .custom-difficulty-setting { grid-column: 1 / -1; }
 .custom-difficulty-setting small { color: #8e9bb0; font-size: 11px; line-height: 1.4; }
 .custom-settings input, .custom-settings select, .search-input { width: 100%; min-height: 43px; padding: 8px 10px; border: 1px solid #3a3b42; border-radius: 10px; color: var(--text); background: #111216; font: inherit; font-size: 14px; }
+.custom-settings [hidden] { display: none; }
+.report-status { margin-top: 10px; color: #a8edc5; font-size: 12px; }
 .custom-settings input:focus, .custom-settings select:focus, .search-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .primary-button:disabled { opacity: .48; cursor: default; }
 .search-label { display: block; margin: 0 0 5px; color: var(--muted); font-size: 12px; }
