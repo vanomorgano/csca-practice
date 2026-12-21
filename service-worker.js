@@ -1,14 +1,14 @@
 'use strict';
 
-const CACHE_NAME = 'csca-math-v9';
+const CACHE_NAME = 'csca-math-v10';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=9',
-  './questions.js?v=9',
-  './vocabulary.js?v=9',
-  './app.js?v=9',
-  './manifest.json?v=9'
+  './style.css?v=10',
+  './questions.js?v=10',
+  './vocabulary.js?v=10',
+  './app.js?v=10',
+  './manifest.json?v=10'
 ];
 
 self.addEventListener('install', event => {
