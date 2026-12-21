@@ -49,6 +49,19 @@ test('every task contains stepwise solution text', () => {
   }
 });
 
+test('difficulty describes the method shared by a family rather than the variant number', () => {
+  const difficultyByFamily = new Map();
+  for (const question of questions) {
+    assert.ok(['easy', 'medium', 'hard'].includes(question.difficulty), question.id);
+    if (difficultyByFamily.has(question.lesson)) {
+      assert.equal(question.difficulty, difficultyByFamily.get(question.lesson), question.id);
+    }
+    difficultyByFamily.set(question.lesson, question.difficulty);
+  }
+  assert.equal(difficultyByFamily.get('Медиана набора данных'), 'easy');
+  assert.equal(difficultyByFamily.get('Рациональное неравенство'), 'hard');
+});
+
 test('every new family covers one visible topic in the official syllabus modules', () => {
   const additions = questions.filter(question => question.id.startsWith('additional-'));
   assert.equal(additions.length, 140);
