@@ -1165,7 +1165,7 @@
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
       byId('wordFace').classList.toggle('is-dragging-left', dx < 0);
       byId('wordFace').classList.toggle('is-dragging-right', dx > 0);
-      byId('wordFace').style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px) rotate(${Math.max(-5, Math.min(5, dx / 20)}deg)`;
+      byId('wordFace').style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px) rotate(${Math.max(-5, Math.min(5, dx / 20))}deg)`;
     }
   });
   byId('wordFace').addEventListener('pointerup', event => {
