@@ -7,11 +7,11 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=3">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="manifest" href="manifest.json?v=4">
+  <link rel="stylesheet" href="style.css?v=4">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="questions.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <div class="shell">
@@ -116,6 +116,9 @@
           <button type="button" class="row-button" id="wrongBtn">
             <span>Мои ошибки</span><strong id="wrongCount">0</strong><span aria-hidden="true">→</span>
           </button>
+          <button type="button" class="row-button" id="deferredBtn">
+            <span>Отложенные задания</span><strong id="deferredCount">0</strong><span aria-hidden="true">→</span>
+          </button>
         </section>
         <section class="panel resource-panel" aria-labelledby="resourcesTitle">
           <h2 id="resourcesTitle" class="section-title">Материалы</h2>
@@ -157,6 +160,10 @@
             </p>
           </div>
           <h1 id="prompt" tabindex="-1"></h1>
+          <div class="prompt-tools">
+            <span class="prompt-language" id="promptLanguage">Вопрос на английском</span>
+            <button type="button" class="translate-button" id="translateBtn">Перевести на русский</button>
+          </div>
 
           <details class="disclosure theory" id="theory">
             <summary><span class="disclosure-icon" aria-hidden="true">ƒ</span> Сначала теория по теме</summary>
@@ -164,6 +171,9 @@
           </details>
 
           <div class="choices" id="choices" role="group" aria-label="Варианты ответа"></div>
+          <button type="button" class="skip-button" id="skipBtn">
+            <span>Отложить и дальше</span><span aria-hidden="true">→</span>
+          </button>
           <p class="feedback" id="feedback" role="status" hidden></p>
 
           <details class="disclosure solution" id="solution" hidden>
@@ -183,8 +193,11 @@
           <dl class="stats result-stats">
             <div><dt>Верно</dt><dd id="resultCorrect"></dd></div>
             <div><dt>Ответов</dt><dd id="resultAnswered"></dd></div>
-            <div><dt>Пропущено</dt><dd id="resultSkipped"></dd></div>
+            <div><dt>Отложено</dt><dd id="resultSkipped"></dd></div>
           </dl>
+          <button type="button" class="secondary-button result-deferred" id="resultDeferred" hidden>
+            Разобрать отложенные <span id="resultDeferredCount"></span><span aria-hidden="true">→</span>
+          </button>
           <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>
         </article>
       </section>
@@ -219,6 +232,16 @@
       <summary>Задания из прошлой версии</summary>
       <ul class="mistakes-list" id="legacyList"></ul>
     </details>
+  </dialog>
+
+  <dialog id="deferredDialog" aria-labelledby="deferredTitle">
+    <div class="dialog-heading">
+      <h2 id="deferredTitle">Отложенные задания</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <p id="deferredEmpty" class="dialog-note">Здесь появятся вопросы, которые ты отложил.</p>
+    <button type="button" class="primary-button" id="practiceDeferred" hidden>Разобрать отложенные <span aria-hidden="true">→</span></button>
+    <ul class="mistakes-list deferred-list" id="deferredList"></ul>
   </dialog>
 </body>
 </html>

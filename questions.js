@@ -3,35 +3,35 @@
 
   const modules = [
     {
-      id: 'sets', title: 'Множества и неравенства', displayTitle: 'Sets & Inequalities', translation: '集合与不等式', icon: '∩',
+      id: 'sets', title: 'Множества и неравенства', displayTitle: 'Sets & Inequalities', translation: 'Множества и неравенства', icon: '∩',
       groups: [
-        { id: 'sets', title: 'Sets', translation: '集合' },
-        { id: 'inequalities', title: 'Inequalities', translation: '不等式' }
+        { id: 'sets', title: 'Sets', translation: 'Множества' },
+        { id: 'inequalities', title: 'Inequalities', translation: 'Неравенства' }
       ]
     },
     {
-      id: 'functions', title: 'Функции', displayTitle: 'Functions', translation: '函数', icon: 'ƒ',
+      id: 'functions', title: 'Функции', displayTitle: 'Functions', translation: 'Функции', icon: 'ƒ',
       groups: [
-        { id: 'elementary-functions', title: 'Elementary Functions', translation: '基本初等函数' },
-        { id: 'calculus', title: 'Calculus', translation: '微积分' },
-        { id: 'trig', title: 'Trigonometry', translation: '三角函数' },
-        { id: 'sequences', title: 'Sequences', translation: '数列' }
+        { id: 'elementary-functions', title: 'Elementary Functions', translation: 'Элементарные функции' },
+        { id: 'calculus', title: 'Calculus', translation: 'Математический анализ' },
+        { id: 'trig', title: 'Trigonometry', translation: 'Тригонометрия' },
+        { id: 'sequences', title: 'Sequences', translation: 'Последовательности' }
       ]
     },
     {
-      id: 'geometry', title: 'Геометрия и алгебра', displayTitle: 'Geometry & Algebra', translation: '几何与代数', icon: '◇',
+      id: 'geometry', title: 'Геометрия и алгебра', displayTitle: 'Geometry & Algebra', translation: 'Геометрия и алгебра', icon: '◇',
       groups: [
-        { id: 'space-coordinates', title: 'Space Coordinates', translation: '空间坐标' },
-        { id: 'complex-numbers', title: 'Complex Numbers', translation: '复数' },
-        { id: 'vectors', title: 'Vectors', translation: '向量' },
-        { id: 'solid-geometry', title: 'Solid Geometry', translation: '立体几何' },
-        { id: 'analytic-geometry', title: 'Analytic Geometry', translation: '解析几何' },
-        { id: 'algebra', title: 'Algebra', translation: '代数' }
+        { id: 'space-coordinates', title: 'Space Coordinates', translation: 'Координаты в пространстве' },
+        { id: 'complex-numbers', title: 'Complex Numbers', translation: 'Комплексные числа' },
+        { id: 'vectors', title: 'Vectors', translation: 'Векторы' },
+        { id: 'solid-geometry', title: 'Solid Geometry', translation: 'Стереометрия' },
+        { id: 'analytic-geometry', title: 'Analytic Geometry', translation: 'Аналитическая геометрия' },
+        { id: 'algebra', title: 'Algebra', translation: 'Алгебра' }
       ]
     },
     {
-      id: 'probability', title: 'Вероятность и статистика', displayTitle: 'Probability & Statistics', translation: '概率与统计', icon: 'σ',
-      groups: [{ id: 'probability', title: 'Probability & Statistics', translation: '概率与统计' }]
+      id: 'probability', title: 'Вероятность и статистика', displayTitle: 'Probability & Statistics', translation: 'Вероятность и статистика', icon: 'σ',
+      groups: [{ id: 'probability', title: 'Probability & Statistics', translation: 'Вероятность и статистика' }]
     }
   ];
 
@@ -73,6 +73,85 @@
   function question(prompt, answer, distractors, solution) {
     return { prompt, answer: num(answer), options: [answer, ...distractors].map(num), solution };
   }
+
+  function translatedPrompt(prompt, pattern, render, lessonTitle) {
+    const match = prompt.match(pattern);
+    if (!match) throw new Error('Не удалось перевести условие: ' + lessonTitle + ' — ' + prompt);
+    return render(...match.slice(1));
+  }
+
+  const promptInEnglish = {
+    'Объединение множеств': p => translatedPrompt(p, /^В группе (.+?) учеников\. Задачу A решили (.+?), задачу B — (.+?), обе — (.+?)\. Сколько учеников не решили ни одной задачи\?$/, (total, a, b, both) => `In a group of ${total} students, ${a} solved problem A, ${b} solved problem B, and ${both} solved both. How many solved neither?`, 'Объединение множеств'),
+    'Пересечение интервалов': p => translatedPrompt(p, /^Даны A = (.+?) и B = (.+?)\. Найди A ∩ B\.$/, (a, b) => `Given A = ${a} and B = ${b}, find A ∩ B.`, 'Пересечение интервалов'),
+    'Разность множеств': p => translatedPrompt(p, /^Даны A = (.+?) и B = (.+?)\. Как выглядит A ∖ B\?$/, (a, b) => `Given A = ${a} and B = ${b}, what is A ∖ B?`, 'Разность множеств'),
+    'Линейное неравенство': p => translatedPrompt(p, /^Какое наибольшее целое число удовлетворяет неравенству (.+?)\?$/, inequality => `What is the greatest integer that satisfies the inequality ${inequality}?`, 'Линейное неравенство'),
+    'Квадратное неравенство': p => translatedPrompt(p, /^Реши неравенство (.+?)\.$/, inequality => `Solve the inequality ${inequality}.`, 'Квадратное неравенство'),
+    'Рациональное неравенство': p => translatedPrompt(p, /^Реши неравенство (.+?)\.$/, inequality => `Solve the inequality ${inequality}.`, 'Рациональное неравенство'),
+    'Целые решения квадратного неравенства': p => translatedPrompt(p, /^Сколько целых решений у неравенства (.+?)\?$/, inequality => `How many integer solutions does the inequality ${inequality} have?`, 'Целые решения квадратного неравенства'),
+    'Неравенство с модулем': p => translatedPrompt(p, /^Найди множество решений (.+?)\.$/, inequality => `Find the solution set of ${inequality}.`, 'Неравенство с модулем'),
+    'Логарифмическое неравенство': p => translatedPrompt(p, /^Реши неравенство (.+?)\.$/, inequality => `Solve the inequality ${inequality}.`, 'Логарифмическое неравенство'),
+    'Подсчёт кратных чисел': p => translatedPrompt(p, /^Сколько целых чисел от (.+?) до (.+?) включительно не делятся ни на (.+?), ни на (.+?)\?$/, (first, last, a, b) => `How many integers from ${first} to ${last}, inclusive, are divisible by neither ${a} nor ${b}?`, 'Подсчёт кратных чисел'),
+    'Обратная функция': p => translatedPrompt(p, /^Какова обратная функция для (.+?)\?$/, expression => `What is the inverse function of ${expression}?`, 'Обратная функция'),
+    'Область определения': p => translatedPrompt(p, /^Найди область определения (.+?)\.$/, expression => `Find the domain of ${expression}.`, 'Область определения'),
+    'Минимум квадратичной функции': p => translatedPrompt(p, /^Чему равно наименьшее значение (.+?) на ℝ\?$/, expression => `What is the minimum value of ${expression} for x ∈ ℝ?`, 'Минимум квадратичной функции'),
+    'Значения функции при противоположных аргументах': p => translatedPrompt(p, /^Если (.+?), чему равно (.+?)\?$/, (functionDefinition, expression) => `If ${functionDefinition}, what is ${expression}?`, 'Значения функции при противоположных аргументах'),
+    'Область значений показательной функции': p => translatedPrompt(p, /^Найди область значений функции (.+?) на ℝ\.$/, expression => `Find the range of ${expression} for x ∈ ℝ.`, 'Область значений показательной функции'),
+    'Подстановка в составной аргумент': p => translatedPrompt(p, /^Для всех x выполняется (.+?)\. Чему равно (.+?)\?$/, (equation, expression) => `For every x, ${equation}. Find ${expression}.`, 'Подстановка в составной аргумент'),
+    'Производная и наклон касательной': p => translatedPrompt(p, /^Найди угловой коэффициент касательной к (.+?) в точке x = (.+?)\.$/, (functionDefinition, x) => `Find the slope of the tangent to ${functionDefinition.replace(/\b1x\b/g, 'x')} at x = ${x}.`, 'Производная и наклон касательной'),
+    'Уравнение касательной': p => translatedPrompt(p, /^Проведена касательная к (.+?) в точке с абсциссой (.+?)\. Чему равна ордината на этой касательной при x = (.+?)\?$/, (functionDefinition, x, at) => `A tangent is drawn to ${functionDefinition} at x = ${x}. What is the y-coordinate on this tangent when x = ${at}?`, 'Уравнение касательной'),
+    'Знак производной': p => translatedPrompt(p, /^На каком промежутке производная функции (.+?) отрицательна\?$/, functionDefinition => `On which interval is the derivative of ${functionDefinition} negative?`, 'Знак производной'),
+    'Экстремум на отрезке': p => translatedPrompt(p, /^Найди наименьшее значение (.+?) на отрезке (.+?)\.$$/, (functionDefinition, interval) => `Find the minimum value of ${functionDefinition} on the interval ${interval}.`, 'Экстремум на отрезке'),
+    'Косинус двойного угла': p => translatedPrompt(p, /^Известно, что (.+?)\. Вычисли (.+?)\.$/, (given, expression) => `Given that ${given}, calculate ${expression}.`, 'Косинус двойного угла'),
+    'Равные косинусы': p => translatedPrompt(p, /^Каков наименьший угол α из (.+?), для которого (.+?)\?$/, (interval, equation) => `What is the smallest angle α in ${interval} such that ${equation}?`, 'Равные косинусы'),
+    'Нули синуса': p => translatedPrompt(p, /^Сколько решений уравнения (.+?) на отрезке (.+?)\?$/, (equation, interval) => `How many solutions does the equation ${equation} have on the interval ${interval}?`, 'Нули синуса'),
+    'Тангенс суммы': p => translatedPrompt(p, /^Если (.+?), чему равно (.+?)\?$/, (given, expression) => `If ${given}, what is ${expression}?`, 'Тангенс суммы'),
+    'Число решений уравнения с косинусом': p => translatedPrompt(p, /^Сколько решений уравнения (.+?) на отрезке (.+?)\?$/, (equation, interval) => `How many solutions does the equation ${equation} have on the interval ${interval}?`, 'Число решений уравнения с косинусом'),
+    'Период тригонометрической функции': p => translatedPrompt(p, /^Найди наименьший положительный период (.+?)\.$$/, expression => `Find the least positive period of ${expression}.`, 'Период тригонометрической функции'),
+    'Область значений синусоиды': p => translatedPrompt(p, /^Какова область значений (.+?) при x ∈ ℝ\?$/, expression => `What is the range of ${expression} for x ∈ ℝ?`, 'Область значений синусоиды'),
+    'Область определения тангенса': p => translatedPrompt(p, /^Найди область определения функции (.+?)\.$$/, expression => `Find the domain of ${expression}.`, 'Область определения тангенса'),
+    'Знак синуса половинного угла': p => translatedPrompt(p, /^Пусть (.+?) и (.+?)\. Чему равен (.+?)\?$/, (range, condition, expression) => `Suppose ${range} and ${condition}. What is ${expression}?`, 'Знак синуса половинного угла'),
+    'Связь суммы синуса и косинуса с двойным углом': p => translatedPrompt(p, /^Известно, что (.+?)\. Найди (.+?)\.$/, (given, expression) => `Given that ${given}, find ${expression}.`, 'Связь суммы синуса и косинуса с двойным углом'),
+    'Член арифметической прогрессии': p => translatedPrompt(p, /^В арифметической прогрессии (.+?) и (.+?)\. Найди (.+?), член с номером (.+?)\.$$/, (first, difference, term, index) => `In an arithmetic sequence, ${first} and ${difference}. Find ${term}, the term with index ${index}.`, 'Член арифметической прогрессии'),
+    'Сумма арифметической прогрессии': p => translatedPrompt(p, /^В арифметической прогрессии (.+?), (.+?)\. Найди сумму первых (.+?) членов\.$$/, (first, second, n) => `In an arithmetic sequence, ${first} and ${second}. Find the sum of the first ${n} terms.`, 'Сумма арифметической прогрессии'),
+    'Знаменатель геометрической прогрессии': p => translatedPrompt(p, /^В геометрической прогрессии (.+?) и (.+?)\. Найди знаменатель q\.$$/, (first, second) => `In a geometric sequence, ${first} and ${second}. Find the common ratio q.`, 'Знаменатель геометрической прогрессии'),
+    'Член последовательности по сумме': p => translatedPrompt(p, /^Дана сумма первых n членов (.+?)\. Найди член с номером (.+?)\.$$/, (sum, n) => `The sum of the first n terms is ${sum}. Find the term with index ${n}.`, 'Член последовательности по сумме'),
+    'Сумма бесконечной геометрической прогрессии': p => translatedPrompt(p, /^Первый член бесконечной геометрической прогрессии равен (.+?), знаменатель (.+?)\. Найди её сумму\.$$/, (first, ratio) => `The first term of an infinite geometric series is ${first}, and its common ratio is ${ratio}. Find its sum.`, 'Сумма бесконечной геометрической прогрессии'),
+    'Рекуррентная последовательность': p => translatedPrompt(p, /^Дано (.+?) и (.+?)\. Чему равно (.+?)\?$/, (first, recurrence, term) => `Given ${first} and ${recurrence}, find ${term}.`, 'Рекуррентная последовательность'),
+    'Число членов прогрессии под заданной границей': p => translatedPrompt(p, /^Сколько членов арифметической прогрессии (.+?) не превышают (.+?)\?$/, (sequence, bound) => `How many terms of the arithmetic sequence ${sequence} are less than or equal to ${bound}?`, 'Число членов прогрессии под заданной границей'),
+    'Конечная сумма геометрической прогрессии': p => translatedPrompt(p, /^В геометрической прогрессии (.+?)\. Найди сумму первых (.+?) членов\.$$/, (sequence, n) => `In a geometric sequence, ${sequence}. Find the sum of the first ${n} terms.`, 'Конечная сумма геометрической прогрессии'),
+    'Средний член арифметической прогрессии': p => translatedPrompt(p, /^В арифметической прогрессии (.+?)\. Найди (.+?)\.$$/, (given, term) => `In an arithmetic sequence, ${given}. Find ${term}.`, 'Средний член арифметической прогрессии'),
+    'Сравнение двух последовательностей': p => translatedPrompt(p, /^Даны (.+?) и (.+?)\. При каком наименьшем натуральном n выполняется (.+?)\?$/, (a, b, condition) => `Given ${a} and ${b}, what is the smallest positive integer n for which ${condition}?`, 'Сравнение двух последовательностей'),
+    'Расстояние на координатной плоскости': p => translatedPrompt(p, /^Найди расстояние между точками (.+?) и (.+?)\.$$/, (a, b) => `Find the distance between points ${a} and ${b}.`, 'Расстояние на координатной плоскости'),
+    'Параллельная прямая через точку': p => translatedPrompt(p, /^Какая прямая проходит через точку (.+?) и параллельна прямой (.+?)\?$/, (point, line) => `Which line passes through the point ${point} and is parallel to the line ${line}?`, 'Параллельная прямая через точку'),
+    'Радиус окружности по уравнению': p => translatedPrompt(p, /^Окружность задана уравнением (.+?)\. Чему равен её радиус\?$/, equation => `A circle is defined by the equation ${equation}. What is its radius?`, 'Радиус окружности по уравнению'),
+    'Фокусы эллипса': p => translatedPrompt(p, /^Найди фокусы эллипса (.+?)\.$$/, equation => `Find the foci of the ellipse ${equation}.`, 'Фокусы эллипса'),
+    'Асимптоты гиперболы': p => translatedPrompt(p, /^Какие прямые являются асимптотами гиперболы (.+?)\?$/, equation => `What are the asymptotes of the hyperbola ${equation}?`, 'Асимптоты гиперболы'),
+    'Фокус параболы': p => translatedPrompt(p, /^Найди координаты фокуса параболы (.+?)\.$$/, equation => `Find the coordinates of the focus of the parabola ${equation}.`, 'Фокус параболы'),
+    'Расстояние в пространстве': p => translatedPrompt(p, /^Найди расстояние между (.+?) и (.+?)\.$$/, (a, b) => `Find the distance between ${a} and ${b}.`, 'Расстояние в пространстве'),
+    'Площадь поверхности параллелепипеда': p => translatedPrompt(p, /^Объём прямоугольного параллелепипеда равен (.+?), два его ребра равны (.+?) и (.+?)\. Найди площадь полной поверхности\.$$/, (volume, a, b) => `A rectangular prism has volume ${volume}. Two of its edges are ${a} and ${b}. Find its total surface area.`, 'Площадь поверхности параллелепипеда'),
+    'Расстояние от точки до прямой': p => translatedPrompt(p, /^Окружность с центром (.+?) касается прямой (.+?)\. Найди радиус\.$$/, (center, line) => `A circle centered at ${center} is tangent to the line ${line}. Find its radius.`, 'Расстояние от точки до прямой'),
+    'Точки пересечения прямой и параболы': p => translatedPrompt(p, /^Парабола (.+?) пересекает прямую (.+?)\. Найди ординату точки с большей абсциссой\.$$/, (parabola, line) => `The parabola ${parabola} intersects the line ${line}. Find the y-coordinate of the intersection point with the greater x-coordinate.`, 'Точки пересечения прямой и параболы'),
+    'Линейная система': p => translatedPrompt(p, /^Реши систему (.+?), (.+?)\. Чему равно (.+?)\?$/, (first, second, expression) => `Solve the system ${first}, ${second}. What is ${expression}?`, 'Линейная система'),
+    'Теорема Виета и квадраты корней': p => translatedPrompt(p, /^Найди сумму квадратов корней уравнения (.+?)\.$$/, equation => `Find the sum of the squares of the roots of the equation ${equation}.`, 'Теорема Виета и квадраты корней'),
+    'Корни рационального уравнения': p => translatedPrompt(p, /^Найди множество корней уравнения (.+?)\.$$/, equation => `Find the solution set of the equation ${equation}.`, 'Корни рационального уравнения'),
+    'Сумма логарифмов в уравнении': p => translatedPrompt(p, /^Реши уравнение (.+?)\.$$/, equation => `Solve the equation ${equation}.`, 'Сумма логарифмов в уравнении'),
+    'Сумма корней уравнения с модулем': p => translatedPrompt(p, /^Чему равна сумма корней уравнения (.+?)\?$/, equation => `What is the sum of the roots of the equation ${equation}?`, 'Сумма корней уравнения с модулем'),
+    'Умножение комплексных чисел': p => translatedPrompt(p, /^Вычисли (.+?)\.$/, expression => `Calculate ${expression}.`, 'Умножение комплексных чисел'),
+    'Деление комплексных чисел': p => translatedPrompt(p, /^Вычисли (.+?)\.$/, expression => `Calculate ${expression}.`, 'Деление комплексных чисел'),
+    'Модуль комплексного числа': p => translatedPrompt(p, /^Найди модуль комплексного числа (.+?)\.$$/, expression => `Find the modulus of the complex number ${expression}.`, 'Модуль комплексного числа'),
+    'Перпендикулярные векторы': p => translatedPrompt(p, /^Векторы (.+?) и (.+?) перпендикулярны\. Найди (.+?)\.$$/, (a, b, value) => `The vectors ${a} and ${b} are perpendicular. Find ${value}.`, 'Перпендикулярные векторы'),
+    'Линейная комбинация векторов': p => translatedPrompt(p, /^Даны (.+?) и (.+?)\. Найди квадрат длины вектора (.+?)\.$$/, (a, b, vector) => `Given ${a} and ${b}, find the squared magnitude of the vector ${vector}.`, 'Линейная комбинация векторов'),
+    'Два выбора без возвращения': p => translatedPrompt(p, /^В коробке (.+?) красных и (.+?) синих шаров\. Наугад выбирают два шара без возвращения\. Какова вероятность выбрать два красных\?$/, (red, blue) => `A box contains ${red} red balls and ${blue} blue balls. Two balls are drawn at random without replacement. What is the probability that both are red?`, 'Два выбора без возвращения'),
+    'Сумма на двух кубиках': p => translatedPrompt(p, /^Бросают два честных независимых кубика\. Какова вероятность, что сумма выпавших очков равна (.+?)\?$/, sum => `Two fair, independent dice are rolled. What is the probability that the sum of the numbers rolled is ${sum}?`, 'Сумма на двух кубиках'),
+    'Хотя бы один успех': p => translatedPrompt(p, /^Вероятность неудачи в одной попытке равна (.+?)\. Какова вероятность хотя бы одного успеха в трёх независимых попытках\?$/, probability => `The probability of failure on one trial is ${probability}. What is the probability of at least one success in three independent trials?`, 'Хотя бы один успех'),
+    'Ровно один успех в двух попытках': p => translatedPrompt(p, /^В каждой из двух независимых попыток вероятность успеха равна (.+?)\. Какова вероятность ровно одного успеха\?$/, probability => `The probability of success on each of two independent trials is ${probability}. What is the probability of exactly one success?`, 'Ровно один успех в двух попытках'),
+    'Вероятность объединения событий': p => translatedPrompt(p, /^Даны (.+?), (.+?) и (.+?)\. Найди (.+?)\.$$/, (a, b, intersection, union) => `Given ${a}, ${b}, and ${intersection}, find ${union}.`, 'Вероятность объединения событий'),
+    'Условная вероятность': p => translatedPrompt(p, /^Даны (.+?), (.+?), (.+?)\. Найди (.+?)\.$$/, (a, b, intersection, conditional) => `Given ${a}, ${b}, and ${intersection}, find ${conditional}.`, 'Условная вероятность'),
+    'Среднее по таблице частот': p => translatedPrompt(p, /^Частоты значений (.+?), (.+?) и (.+?) равны соответственно (.+?), (.+?) и (.+?)\. Чему равно среднее арифметическое\?$/, (a, b, c, fa, fb, fc) => `The frequencies of the values ${a}, ${b}, and ${c} are ${fa}, ${fb}, and ${fc}, respectively. What is the arithmetic mean?`, 'Среднее по таблице частот'),
+    'Дисперсия набора данных': p => translatedPrompt(p, /^Найди дисперсию трёх чисел (.+?), (.+?), (.+?), если сумма квадратов отклонений делится на (.+?)\.$$/, (a, b, c, count) => `Find the variance of the three numbers ${a}, ${b}, and ${c}, using the sum of squared deviations divided by ${count}.`, 'Дисперсия набора данных'),
+    'Симметрия нормального распределения': p => translatedPrompt(p, /^X имеет нормальное распределение со средним (.+?)\. Известно, что (.+?)\. Найди (.+?)\.$$/, (mean, given, probability) => `X has a normal distribution with mean ${mean}. Given that ${given}, find ${probability}.`, 'Симметрия нормального распределения'),
+    'Стандартизация нормального распределения': p => translatedPrompt(p, /^X имеет нормальное распределение со средним (.+?) и дисперсией (.+?)\. Как выразить (.+?) через стандартную нормальную величину Z\?$/, (mean, variance, probability) => `X has a normal distribution with mean ${mean} and variance ${variance}. How can ${probability} be expressed using the standard normal variable Z?`, 'Стандартизация нормального распределения')
+  };
 
   const lesson = (title, theory, build) => ({ title, theory, build });
   const families = {};
@@ -1227,8 +1306,13 @@
       const topicId = topicByLesson[family.title];
       const topic = topicLookup.get(topicId);
       if (!topic) throw new Error('Не найдена тема для задания: ' + family.title);
+      const generated = family.build(variant + 1);
+      const translate = promptInEnglish[family.title];
+      if (!translate) throw new Error('Не найден перевод условия: ' + family.title);
       return {
-        ...family.build(variant + 1),
+        ...generated,
+        promptRu: generated.prompt,
+        promptEn: translate(generated.prompt),
         id: sourceGroup + '-' + (index + 1) + '-' + (variant + 1),
         module: topic.module,
         group: topic.id,

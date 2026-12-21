@@ -3,9 +3,13 @@
 
   const { modules, questions } = window.CSCA;
   const byId = id => document.getElementById(id);
-  const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item]]));
+  const questionById = new Map(questions.map(item => [item.id, item]));
+  const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
+  const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
   const statsKey = 'cscaStats';
   const mistakesKey = 'cscaWrong';
+  const deferredKey = 'cscaDeferred';
+  const languageKey = 'cscaQuestionLanguage';
   const examSize = 48;
   const examDuration = 60 * 60 * 1000;
   const questionDuration = examDuration / examSize;
@@ -19,6 +23,9 @@
   };
   const storedErrors = load(mistakesKey);
   const mistakes = new Set(Array.isArray(storedErrors) ? storedErrors.filter(value => typeof value === 'string') : []);
+  const storedDeferred = load(deferredKey);
+  const deferred = new Set(Array.isArray(storedDeferred) ? storedDeferred.filter(value => questionById.has(value)) : []);
+  let promptLanguage = load(languageKey) === 'ru' ? 'ru' : 'en';
   let active = null;
   let clockInterval = null;
   let choiceButtons = [];
@@ -119,6 +126,7 @@
       timed,
       index: 0,
       answered: 0,
+      skipped: 0,
       correct: 0,
       locked: false,
       originTab,
@@ -151,8 +159,8 @@
     const finalQuestion = active.index === active.deck.length - 1;
 
     byId('qcount').textContent = (active.index + 1) + ' / ' + active.deck.length;
-    byId('qtopic').textContent = item.lesson;
-    byId('prompt').textContent = item.prompt;
+    byId('qtopic').textContent = (topicLookup.get(item.group)?.title || item.group) + ' · ' + item.lesson;
+    updatePromptText(item);
     byId('theory').open = false;
     byId('theoryTitle').textContent = item.lesson;
     fillList(byId('theoryText'), item.theory);
@@ -161,6 +169,7 @@
     byId('feedback').hidden = true;
     byId('feedback').replaceChildren();
     byId('nextBtn').hidden = true;
+    byId('skipBtn').hidden = false;
     byId('nextLabel').textContent = finalQuestion ? 'Посмотреть результат' : 'Следующий вопрос';
 
     choiceButtons = shuffle(item.options).map((value, index) => {
@@ -187,6 +196,8 @@
 
     active.locked = true;
     active.answered++;
+    byId('skipBtn').hidden = true;
+    clearDeferred(item);
     const correct = value === item.answer;
     for (const button of choiceButtons) button.disabled = true;
     showChoiceResult(selected, correct);
@@ -211,7 +222,7 @@
     feedback.append(create('strong', '', correct ? 'Верно!' : 'Неверно.'));
     if (!correct) feedback.append(' Ниже можно посмотреть ход решения.');
     byId('nextBtn').hidden = false;
-    if (active.answered === active.deck.length) active.examDeadline = null;
+    if (active.answered + active.skipped === active.deck.length) active.examDeadline = null;
     paintProgress();
   }
 
@@ -224,12 +235,13 @@
 
   function paintProgress() {
     const total = active.deck.length;
+    const seen = active.answered + active.skipped;
     const progress = byId('progress');
     progress.setAttribute('aria-valuemin', '0');
     progress.setAttribute('aria-valuemax', total);
-    progress.setAttribute('aria-valuenow', active.answered);
-    progress.setAttribute('aria-valuetext', active.answered + ' из ' + total);
-    byId('bar').style.width = (100 * active.answered / total) + '%';
+    progress.setAttribute('aria-valuenow', seen);
+    progress.setAttribute('aria-valuetext', seen + ' из ' + total);
+    byId('bar').style.width = (100 * seen / total) + '%';
   }
 
   function clockLabel(seconds) {
@@ -270,19 +282,22 @@
   }
 
   function finish(timeUp = false) {
-    const { answered, correct, deck, timed } = active;
+    const { answered, correct, deck, timed, skipped } = active;
     active = null;
     stopClock();
     byId('examClock').hidden = true;
     byId('quiz').hidden = true;
     byId('result').hidden = false;
     byId('resultTitle').textContent = timeUp ? 'Время пробника вышло' : 'Тренировка завершена';
-    byId('resultDescription').textContent = timed
+    const resultLine = timed
       ? 'Правильных ответов ' + correct + ' из ' + deck.length + '.'
       : 'Правильных ответов ' + correct + ' из ' + answered + '.';
+    byId('resultDescription').textContent = resultLine + (skipped ? ' Отложено: ' + skipped + '.' : '');
     byId('resultCorrect').textContent = correct;
     byId('resultAnswered').textContent = answered;
-    byId('resultSkipped').textContent = deck.length - answered;
+    byId('resultSkipped').textContent = skipped;
+    byId('resultDeferred').hidden = deferred.size === 0;
+    byId('resultDeferredCount').textContent = deferred.size;
     focusAtTop(byId('resultTitle'));
   }
 
@@ -328,6 +343,31 @@
     else showQuestion();
   }
 
+  function skipQuestion() {
+    if (!active || active.locked) return;
+    const item = active.deck[active.index];
+    active.locked = true;
+    active.skipped++;
+    deferred.add(item.id);
+    save(deferredKey, Array.from(deferred));
+    paintDeferred();
+    byId('skipBtn').hidden = true;
+    paintProgress();
+    next();
+  }
+
+  function getPrompt(item) {
+    return promptLanguage === 'ru' ? (item.promptRu || item.prompt) : (item.promptEn || item.prompt);
+  }
+
+  function updatePromptText(item = active?.deck[active.index]) {
+    if (!item) return;
+    byId('prompt').textContent = getPrompt(item);
+    byId('promptLanguage').textContent = promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
+    byId('translateBtn').textContent = promptLanguage === 'en' ? 'Перевести на русский' : 'Показать на английском';
+    byId('translateBtn').setAttribute('aria-label', byId('translateBtn').textContent);
+  }
+
   function localDay(offset = 0) {
     const date = new Date();
     date.setDate(date.getDate() + offset);
@@ -358,6 +398,34 @@
     save(mistakesKey, Array.from(mistakes));
   }
 
+  function clearDeferred(item) {
+    if (!deferred.delete(item.id)) return;
+    save(deferredKey, Array.from(deferred));
+    paintDeferred();
+  }
+
+  function getDeferredQuestions() {
+    return Array.from(deferred, id => questionById.get(id)).filter(Boolean);
+  }
+
+  function paintDeferred() {
+    byId('deferredCount').textContent = deferred.size;
+    byId('deferredBtn').disabled = deferred.size === 0;
+  }
+
+  function showDeferred() {
+    const current = getDeferredQuestions();
+    byId('deferredEmpty').hidden = current.length > 0;
+    byId('practiceDeferred').hidden = current.length === 0;
+    byId('deferredList').replaceChildren(...current.map(item => {
+      const row = create('li', 'deferred-item');
+      row.append(create('strong', '', (topicLookup.get(item.group)?.title || item.group) + ' · ' + item.lesson));
+      row.append(create('span', 'math-copy', getPrompt(item)));
+      return row;
+    }));
+    byId('deferredDialog').showModal();
+  }
+
   function paintStats() {
     byId('done').textContent = stats.done;
     byId('accuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
@@ -373,7 +441,7 @@
     const { current, archived } = getMistakeLists();
     byId('mistakesEmpty').hidden = current.length + archived.length > 0;
     byId('practiceMistakes').hidden = current.length === 0;
-    fillList(byId('mistakesList'), current.map(item => item.prompt));
+    fillList(byId('mistakesList'), current.map(getPrompt));
     byId('legacyMistakes').open = false;
     byId('legacyMistakes').hidden = archived.length === 0;
     fillList(byId('legacyList'), archived);
@@ -442,6 +510,12 @@
   byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true));
   byId('examStartBtn').addEventListener('click', () => start(questions, 'Пробный экзамен', true, 'exams'));
   byId('nextBtn').addEventListener('click', next);
+  byId('skipBtn').addEventListener('click', skipQuestion);
+  byId('translateBtn').addEventListener('click', () => {
+    promptLanguage = promptLanguage === 'en' ? 'ru' : 'en';
+    save(languageKey, promptLanguage);
+    updatePromptText();
+  });
   byId('wrongBtn').addEventListener('click', showMistakes);
   byId('homeProgressBtn').addEventListener('click', () => showTab('profile', true));
   for (const button of document.querySelectorAll('.nav-item')) {
@@ -452,9 +526,16 @@
     start(getMistakeLists().current, 'Работа над ошибками');
   });
   byId('statsBtn').addEventListener('click', () => showTab('profile', true));
+  byId('deferredBtn').addEventListener('click', showDeferred);
+  byId('practiceDeferred').addEventListener('click', () => {
+    byId('deferredDialog').close();
+    start(getDeferredQuestions(), 'Отложенные задания');
+  });
+  byId('resultDeferred').addEventListener('click', () => start(getDeferredQuestions(), 'Отложенные задания', false, lastOriginTab));
   document.addEventListener('visibilitychange', updateClocks);
 
   renderTopics();
   paintStats();
+  paintDeferred();
   drawHeroGraph();
 })();

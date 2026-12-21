@@ -314,10 +314,26 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
   color: var(--text);
   font-size: clamp(21px, 4.8vw, 31px);
   line-height: 1.32;
-  letter-spacing: -.026em;
+  letter-spacing: 0;
   font-weight: 680;
+  font-family: "STIX Two Text", "Cambria Math", "Times New Roman", Georgia, serif;
+  font-variant-numeric: lining-nums;
   overflow-wrap: anywhere;
 }
+.prompt-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -7px 0 15px; }
+.prompt-language { color: #92929b; font-size: 12px; }
+.translate-button {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid #315078;
+  border-radius: 10px;
+  color: #a9ccff;
+  background: #172941;
+  font-size: 12px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+.math-copy { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif; font-variant-numeric: lining-nums; letter-spacing: 0; }
 .disclosure { overflow: clip; border: 1px solid #4d4365; border-radius: 13px; background: #272237; }
 .disclosure summary {
   display: flex;
@@ -378,6 +394,7 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
   transition: background var(--ease), border-color var(--ease);
 }
 .choice-value { overflow-wrap: anywhere; }
+.choice-value { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif; font-variant-numeric: lining-nums; letter-spacing: 0; }
 .choice-key {
   display: grid;
   place-items: center;
@@ -430,6 +447,31 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
   text-align: left;
   transition: background var(--ease);
 }
+.skip-button, .secondary-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 13px;
+  border: 1px solid #343943;
+  border-radius: 12px;
+  color: #c6ccd6;
+  background: #17191e;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  transition: background var(--ease), border-color var(--ease);
+}
+.skip-button { margin-top: 10px; }
+.skip-button span:first-child, .secondary-button span:first-child { margin-right: auto; }
+.skip-button:disabled, .row-button:disabled { opacity: .48; cursor: default; }
+.result-deferred { margin-bottom: 9px; color: #a9ccff; border-color: #315078; background: #172941; }
+.result-deferred span:nth-child(2) { color: #76aaff; font-variant-numeric: tabular-nums; }
+.deferred-item strong, .deferred-item .math-copy { display: block; }
+.deferred-item strong { color: #b4cfff; font-size: 12px; }
+.deferred-item .math-copy { margin-top: 5px; color: var(--text); line-height: 1.45; }
 .next-button { margin-top: 14px; }
 .result-card h1 { margin-top: 9px; font-size: clamp(26px, 7vw, 40px); line-height: 1.18; letter-spacing: -.035em; }
 .result-card > p:not(.kicker) { color: var(--muted); margin-top: 9px; }
@@ -461,6 +503,8 @@ dialog::backdrop { background: #090812bc; }
 
 @media (hover: hover) {
   .quiet-button:hover, .row-button:hover, .choice:not(:disabled):hover { background: #30283e; border-color: #73638b; }
+  .translate-button:hover, .result-deferred:hover { background: #1d3654; border-color: #4874aa; }
+  .skip-button:hover, .secondary-button:hover { background: #20232a; border-color: #555d6d; }
   .mode-card:hover { background: #2b263a; border-color: #73638b; transform: translateY(-2px); }
   .topic-start:hover, .subtopic:hover { background: var(--card-raised); color: var(--text); }
   .resource-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
