@@ -24,9 +24,9 @@
   const reviewIntervals = [15 * 60 * 1000, 24 * 60 * 60 * 1000, 3 * 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000];
   const customDifficultyLevels = {
     any: { label: 'Все уровни', note: 'Можно тренироваться на заданиях всех уровней.' },
-    easy: { label: 'Лёгкая', note: 'В каждом типе заданий используются числовые варианты 1–3.' },
-    medium: { label: 'Средняя', note: 'В каждом типе заданий используются числовые варианты 4–7.' },
-    hard: { label: 'Сложная', note: 'В каждом типе заданий используются числовые варианты 8–10.' }
+    easy: { label: 'Лёгкая', note: 'Базовые задания на определение или прямое применение формулы.' },
+    medium: { label: 'Средняя', note: 'Задания, где нужно выбрать способ решения и выполнить несколько шагов.' },
+    hard: { label: 'Сложная', note: 'Задания с дополнительными условиями или сочетанием нескольких приёмов.' }
   };
 
   const formulaCards = [
@@ -154,7 +154,42 @@
   }
 
   function fillList(container, lines) {
-    container.replaceChildren(...lines.map(line => create('li', '', line)));
+    container.replaceChildren(...lines.map(line => {
+      const step = create('li');
+      renderMathText(step, line);
+      return step;
+    }));
+  }
+
+  function renderMathText(container, value) {
+    // Keep literal text intact. Only the bank's unambiguous fractional powers
+    // and their parenthesized coefficients need superscript and fraction layout.
+    const power = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)/gu;
+    const math = (tag, content) => {
+      const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', tag);
+      if (content !== undefined) element.textContent = content;
+      return element;
+    };
+    const fraction = (numerator, denominator) => {
+      const result = math('mfrac');
+      result.append(math('mn', numerator), math('mn', denominator));
+      return result;
+    };
+    const parts = [];
+    let offset = 0;
+    for (const match of value.matchAll(power)) {
+      parts.push(value.slice(offset, match.index));
+      const formula = math('math');
+      formula.setAttribute('aria-label', match[0]);
+      if (match[1]) formula.append(fraction(match[1], match[2]), math('mo', '·'));
+      const superscript = math('msup');
+      superscript.append(math('mi', 'x'), fraction(match[3], match[4]));
+      formula.append(superscript);
+      parts.push(formula);
+      offset = match.index + match[0].length;
+    }
+    parts.push(value.slice(offset));
+    container.replaceChildren(...parts);
   }
 
   function shuffle(items) {
@@ -266,7 +301,7 @@
   }
 
   function normaliseWordAnswer(value) {
-    return value.normalize('NFKC').toLocaleLowerCase('en').replace(/[’']/g, "'").replace(/[.!?,;:]+$/g, '').trim().replace(/\s+/g, ' ');
+    return value.normalize('NFKC').toLocaleLowerCase('en').trim().replace(/[’']/g, "'").replace(/[.!?,;:]+$/g, '').trim().replace(/\s+/g, ' ');
   }
 
   function judgeWord(known) {
@@ -398,7 +433,9 @@
   function updateCustomAvailable() {
     const available = selectedCustomQuestions().length;
     const level = customDifficultyLevels[byId('customDifficulty').value] || customDifficultyLevels.any;
-    byId('customAvailable').textContent = 'Доступно: ' + available;
+    byId('customAvailable').textContent = available
+      ? 'Доступно: ' + available
+      : 'Нет заданий с такими настройками. Выбери другие темы или уровень.';
     byId('customDifficultyNote').textContent = level.note;
     byId('startCustomBtn').disabled = available === 0;
   }
@@ -435,6 +472,7 @@
       deck,
       label,
       timed: hasTimer,
+      examMode: Boolean(options.balancedModules),
       index: 0,
       answered: 0,
       skipped: 0,
@@ -456,6 +494,9 @@
     byId('quiz').hidden = false;
     byId('result').hidden = true;
     byId('examClock').hidden = !hasTimer;
+    byId('backLabel').textContent = originTab === 'home' ? 'На главную' : 'Назад';
+    byId('examClockLabel').textContent = active.examMode ? 'Время пробника' : 'Общее время';
+    byId('examTimer').setAttribute('aria-label', byId('examClockLabel').textContent);
     byId('modeLabel').textContent = label;
     document.querySelector('.shell').classList.add('is-practice');
     showQuestion();
@@ -478,6 +519,7 @@
     byId('qtopic').textContent = (topicLookup.get(item.group)?.title || item.group) + ' · ' + item.lesson;
     updatePromptText(item);
     byId('theory').open = false;
+    byId('theory').hidden = active.examMode;
     byId('theoryTitle').textContent = item.lesson;
     fillList(byId('theoryText'), item.theory);
     byId('solution').open = false;
@@ -490,10 +532,12 @@
 
     choiceButtons = shuffle(item.options).map((value, index) => {
       const button = create('button', 'choice');
+      const choice = create('span', 'choice-value');
+      renderMathText(choice, value);
       button.type = 'button';
       button.append(
         create('span', 'choice-key', 'ABCD'[index]),
-        create('span', 'choice-value', value),
+        choice,
         create('span', 'choice-result')
       );
       button.addEventListener('click', () => answer(button, value, item));
@@ -517,15 +561,22 @@
     const correct = value === item.answer;
     active.responses.push({ id: item.id, status: correct ? 'correct' : 'wrong', selected: value, elapsedMs: Date.now() - active.questionStartedAt });
     for (const button of choiceButtons) button.disabled = true;
-    showChoiceResult(selected, correct);
+    if (active.examMode) {
+      selected.classList.add('is-recorded');
+      selected.querySelector('.choice-result').textContent = '•';
+    } else {
+      showChoiceResult(selected, correct);
+    }
     if (correct) {
       active.correct++;
       stats.correct++;
     }
     recordReviewResult(item, correct);
-    fillList(byId('solutionText'), item.solution);
-    byId('solutionAnswer').textContent = 'Ответ — ' + item.answer;
-    byId('solution').hidden = false;
+    if (!active.examMode) {
+      fillList(byId('solutionText'), item.solution);
+      renderMathText(byId('solutionAnswer'), 'Ответ — ' + item.answer);
+      byId('solution').hidden = false;
+    }
 
     stats.done++;
     const topicProgress = stats.byTopic[item.group] && typeof stats.byTopic[item.group] === 'object'
@@ -539,10 +590,14 @@
     paintStats();
 
     const feedback = byId('feedback');
-    feedback.classList.toggle('is-wrong', !correct);
+    feedback.classList.toggle('is-wrong', !active.examMode && !correct);
     feedback.hidden = false;
-    feedback.append(create('strong', '', correct ? 'Верно!' : 'Неверно.'));
-    feedback.append(correct ? ' Подробный разбор доступен ниже.' : ' Ниже можно посмотреть ход решения.');
+    if (active.examMode) {
+      feedback.append(create('strong', '', 'Ответ записан.'));
+    } else {
+      feedback.append(create('strong', '', correct ? 'Верно!' : 'Неверно.'));
+      feedback.append(' Подробное решение ниже.');
+    }
     byId('nextBtn').hidden = false;
     if (active.answered + active.skipped === active.deck.length) active.examDeadline = null;
     paintProgress();
@@ -604,7 +659,7 @@
   }
 
   function finish(timeUp = false) {
-    const { answered, correct, deck, timed, skipped, startedAt, responses, label } = active;
+    const { answered, correct, deck, timed, examMode, skipped, startedAt, responses, label } = active;
     if (timed) {
       const byQuestion = new Map(responses.map(response => [response.id, response]));
       const savedAnswers = deck.map(item => {
@@ -614,14 +669,14 @@
       examHistory.unshift({ id: String(startedAt), label, startedAt, finishedAt: Date.now(), durationMs: Date.now() - startedAt, correct, answered, skipped, total: deck.length, answers: savedAnswers });
       examHistory.splice(30);
       save(examHistoryKey, examHistory);
-      paintHistory();
+      byId('historyCount').textContent = examHistory.length;
     }
     active = null;
     stopClock();
     byId('examClock').hidden = true;
     byId('quiz').hidden = true;
     byId('result').hidden = false;
-    byId('resultTitle').textContent = timeUp ? 'Время пробника вышло' : 'Тренировка завершена';
+    byId('resultTitle').textContent = timeUp ? 'Время вышло' : (examMode ? 'Пробный экзамен завершён' : 'Тренировка завершена');
     const resultLine = timed
       ? 'Правильных ответов ' + correct + ' из ' + deck.length + '.'
       : 'Правильных ответов ' + correct + ' из ' + answered + '.';
@@ -629,6 +684,7 @@
     byId('resultCorrect').textContent = correct;
     byId('resultAnswered').textContent = answered;
     byId('resultSkipped').textContent = skipped;
+    byId('resultHistoryBtn').hidden = !timed;
     byId('resultDeferred').hidden = deferred.size === 0;
     byId('resultDeferredCount').textContent = deferred.size;
     focusAtTop(byId('resultTitle'));
@@ -700,7 +756,7 @@
 
   function updatePromptText(item = active?.deck[active.index]) {
     if (!item) return;
-    byId('prompt').textContent = getPrompt(item);
+    renderMathText(byId('prompt'), getPrompt(item));
     byId('promptLanguage').textContent = promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
     byId('translateBtn').textContent = promptLanguage === 'en' ? 'Перевести на русский' : 'Показать на английском';
     byId('translateBtn').setAttribute('aria-label', byId('translateBtn').textContent);
@@ -906,16 +962,18 @@
     return Math.floor(seconds / 60) + ' мин ' + (seconds % 60) + ' сек';
   }
 
-  function paintHistory() {
+  function paintHistory(openLatest = false) {
     byId('historyCount').textContent = examHistory.length;
     byId('historyEmpty').hidden = examHistory.length > 0;
-    byId('historyList').replaceChildren(...examHistory.map(entry => {
+    byId('historyList').replaceChildren(...examHistory.map((entry, entryIndex) => {
       const details = create('details', 'history-entry');
+      details.open = openLatest && entryIndex === 0;
       const date = new Date(entry.startedAt);
       const dateText = Number.isNaN(date.getTime()) ? 'Пробный экзамен' : new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
       const summary = create('summary', 'history-summary');
       const title = create('span', 'history-summary-copy');
       title.append(create('strong', '', dateText), create('small', '', entry.correct + ' из ' + entry.total + ' верно · ' + formatDuration(entry.durationMs || 0)));
+      if (entry.label) title.append(create('small', '', entry.label));
       summary.append(title, create('span', 'history-score', Math.round(entry.correct * 100 / Math.max(1, entry.total)) + '%'));
       details.append(summary);
       const answers = create('div', 'history-answers');
@@ -928,10 +986,16 @@
         question.append(questionSummary);
         if (item) {
           const review = create('div', 'history-question-review');
-          if (response.selected) review.append(create('p', '', 'Твой ответ: ' + response.selected));
-          review.append(create('p', '', 'Правильный ответ: ' + item.answer));
+          if (response.selected) {
+            const selected = create('p');
+            renderMathText(selected, 'Твой ответ: ' + response.selected);
+            review.append(selected);
+          }
+          const correct = create('p');
+          renderMathText(correct, 'Правильный ответ: ' + item.answer);
+          review.append(correct);
           const steps = create('ol');
-          for (const line of item.solution) steps.append(create('li', '', line));
+          fillList(steps, item.solution);
           review.append(steps);
           question.append(review);
         }
@@ -942,8 +1006,8 @@
     }));
   }
 
-  function openHistory() {
-    paintHistory();
+  function openHistory(openLatest = false) {
+    paintHistory(openLatest);
     byId('historyDialog').showModal();
   }
 
@@ -1202,7 +1266,8 @@
   byId('referenceBtn').addEventListener('click', openReference);
   byId('referenceSearch').addEventListener('input', renderReference);
   byId('referenceTopicFilter').addEventListener('change', renderReference);
-  byId('historyBtn').addEventListener('click', openHistory);
+  byId('historyBtn').addEventListener('click', () => openHistory());
+  byId('resultHistoryBtn').addEventListener('click', () => openHistory(true));
   byId('homeProgressBtn').addEventListener('click', () => showTab('profile', true));
   byId('technicalWordsBtn').addEventListener('click', () => startWordSession('technical'));
   byId('generalWordsBtn').addEventListener('click', () => startWordSession('general'));

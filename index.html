@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=19">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="manifest" href="manifest.json?v=20">
+  <link rel="stylesheet" href="style.css?v=20">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=19"></script>
-  <script defer src="vocabulary.js?v=19"></script>
-  <script defer src="app.js?v=19"></script>
+  <script defer src="questions.js?v=20"></script>
+  <script defer src="vocabulary.js?v=20"></script>
+  <script defer src="app.js?v=20"></script>
 </head>
 <body>
   <div class="shell">
@@ -110,7 +110,7 @@
               <p class="exam-feature-kicker">ПОЛНЫЙ ФОРМАТ CSCA</p>
             </div>
             <h2 id="examHomeTitle">Пробный экзамен</h2>
-            <p class="exam-feature-description">48 вопросов за 60 минут. В этом авторском варианте по 12 случайных вопросов из каждого раздела; официальные доли тем не опубликованы.</p>
+            <p class="exam-feature-description">По 12 случайных вопросов из каждого раздела в авторском пробнике. Ответы и подробные решения доступны после завершения.</p>
             <div class="exam-specs"><span><strong>48</strong><small>вопросов</small></span><span><strong>60</strong><small>минут всего</small></span><span><strong>75</strong><small>секунд на вопрос</small></span></div>
             <button type="button" class="primary-button" id="mockBtn">Начать полную тренировку <span aria-hidden="true">→</span></button>
             <a class="home-exam-resource" href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener">Официальный образец CSCA <span aria-hidden="true">↗</span></a>
@@ -208,9 +208,9 @@
 
       <section id="practiceView" class="practice" aria-label="Тренировка" hidden>
         <div class="practice-top">
-          <button type="button" class="quiet-button back-button" id="backBtn"><span aria-hidden="true">←</span> На главную</button>
+          <button type="button" class="quiet-button back-button" id="backBtn"><span aria-hidden="true">←</span> <span id="backLabel">На главную</span></button>
           <div id="examClock" class="exam-clock" hidden>
-            <span>Время пробника</span>
+            <span id="examClockLabel">Время пробника</span>
             <strong id="examTimer" role="timer" aria-label="Время пробника">60:00</strong>
           </div>
         </div>
@@ -272,6 +272,9 @@
           </dl>
           <button type="button" class="secondary-button result-deferred" id="resultDeferred" hidden>
             Разобрать отложенные <span id="resultDeferredCount"></span><span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="secondary-button result-history" id="resultHistoryBtn" hidden>
+            Посмотреть ответы и решения <span aria-hidden="true">→</span>
           </button>
           <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>
         </article>
@@ -390,7 +393,7 @@
       <h2 id="customPracticeTitle">Своя тренировка</h2>
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
-    <p class="dialog-note">Выбери темы и сложность. В каждом типе заданий есть варианты всех уровней; внутри тренировки вопросы не повторяются.</p>
+    <p class="dialog-note">Выбери темы и сложность. Уровень определяется способом решения. Внутри тренировки вопросы не повторяются.</p>
     <div class="custom-select-tools">
       <button type="button" class="text-button" id="selectAllTopics">Выбрать все</button>
       <button type="button" class="text-button" id="clearTopics">Снять выбор</button>

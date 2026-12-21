@@ -282,7 +282,7 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 
 .practice { width: min(100%, 704px); margin-inline: auto; }
 .practice-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.back-button > span { color: var(--accent); font-size: 16px; }
+.back-button > span[aria-hidden] { color: var(--accent); font-size: 16px; }
 .exam-clock, .question-clock {
   display: inline-flex;
   flex-wrap: wrap;
@@ -413,6 +413,14 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 .choice-result { font-size: 15px; font-weight: 700; }
 .choice.is-correct .choice-result { color: var(--green); }
 .choice.is-wrong .choice-result { color: var(--red); }
+.choice.is-recorded { border-color: #527ca9; background: #1b2b40; }
+.choice.is-recorded .choice-key, .choice.is-recorded .choice-result { color: #b6d6ff; }
+.choice-value math, #prompt math, .disclosure-body math, .history-question-review math {
+  display: inline math;
+  white-space: nowrap;
+}
+.choice-value math { font-size: 1.12em; }
+.result-history { width: 100%; margin-block: 0 12px; }
 .feedback { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .feedback strong { color: var(--green); }
 .feedback.is-wrong strong { color: var(--red); }
@@ -648,7 +656,7 @@ dialog::backdrop { background: #090812bc; }
 .history-summary-copy { display: grid; gap: 3px; }
 .history-summary-copy strong { font-size: 13px; }
 .history-summary-copy small { color: var(--muted); font-size: 12px; }
-.history-score { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: #b8d5ff; background: #1d385c; font-size: 12px; font-weight: 750; }
+.history-score { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 50%; color: #b8d5ff; background: #1d385c; font-size: 12px; font-weight: 750; }
 .history-answers { padding: 0 11px 10px; border-top: 1px solid var(--line); }
 .history-question { padding-block: 8px; border-bottom: 1px solid var(--line); }
 .history-question:last-child { border-bottom: 0; }
@@ -867,7 +875,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
   transition: color var(--ease), background var(--ease);
 }
 .nav-item svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.nav-item.is-active { color: #4a91ff; }
+.nav-item.is-active { color: #80b4ff; background: #172539; }
 .nav-item.is-active svg { stroke-width: 2; }
 
 @media (min-width: 720px) {

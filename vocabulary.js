@@ -159,7 +159,7 @@
     { id: 'bisector', deck: 'technical', word: 'bisector', ru: 'биссектриса; делящая пополам линия', example: 'A perpendicular _____ divides a segment into two equal parts.' },
     { id: 'angle-bisector', deck: 'technical', word: 'angle bisector', ru: 'биссектриса угла', example: 'An _____ divides an angle into two equal angles.' },
     { id: 'hypotenuse', deck: 'technical', word: 'hypotenuse', ru: 'гипотенуза', example: 'The _____ is opposite the right angle in a right triangle.' },
-    { id: 'leg', deck: 'technical', word: 'leg', ru: 'катет прямоугольного треугольника', example: 'Use the two legs to find the hypotenuse.' },
+    { id: 'leg', deck: 'technical', word: 'leg', ru: 'катет прямоугольного треугольника', example: 'One _____ of the right triangle is 3 units long.' },
     { id: 'triangle', deck: 'technical', word: 'triangle', ru: 'треугольник', example: 'The interior angles of a _____ add up to 180°.' },
     { id: 'isosceles', deck: 'technical', word: 'isosceles', ru: 'равнобедренный', example: 'An _____ triangle has two equal sides.' },
     { id: 'equilateral', deck: 'technical', word: 'equilateral', ru: 'равносторонний', example: 'An _____ triangle has three equal sides.' },
