@@ -597,6 +597,7 @@
       const choice = create('span', 'choice-value');
       renderMathText(choice, value);
       button.type = 'button';
+      button.dataset.answer = value;
       button.append(
         create('span', 'choice-key', 'ABCD'[index]),
         choice,
@@ -613,9 +614,19 @@
     saveActiveSession();
   }
 
+  function correctChoiceLetter(item) {
+    const index = choiceButtons.findIndex(button => button.dataset.answer === item.answer);
+    return index < 0 ? '' : 'ABCD'[index];
+  }
+
+  function formatAnswerLine(item, label = 'Ответ', letter = correctChoiceLetter(item)) {
+    return label + ': ' + (letter ? letter + ' — ' : '') + item.answer;
+  }
+
   function restoreAnsweredQuestion(item) {
     const response = active.responses.slice().reverse().find(entry => entry.id === item.id && ['correct', 'wrong'].includes(entry.status));
     if (!response) return;
+    response.correctLetter = correctChoiceLetter(item);
     byId('skipBtn').hidden = true;
     byId('nextBtn').hidden = false;
     for (const button of choiceButtons) {
@@ -636,7 +647,7 @@
     byId('feedback').textContent = active.examMode ? 'Ответ записан.' : response.status === 'correct' ? 'Верно! Подробное решение ниже.' : 'Неверно. Подробное решение ниже.';
     if (!active.examMode) {
       fillList(byId('solutionText'), item.solution);
-      renderMathText(byId('solutionAnswer'), 'Ответ — ' + item.answer);
+      renderMathText(byId('solutionAnswer'), formatAnswerLine(item));
       byId('solution').hidden = false;
     }
   }
@@ -711,7 +722,8 @@
     byId('skipBtn').hidden = true;
     clearDeferred(item);
     const correct = value === item.answer;
-    active.responses.push({ id: item.id, status: correct ? 'correct' : 'wrong', selected: value, elapsedMs: Date.now() - active.questionStartedAt });
+    const correctLetter = correctChoiceLetter(item);
+    active.responses.push({ id: item.id, status: correct ? 'correct' : 'wrong', selected: value, correctLetter, elapsedMs: Date.now() - active.questionStartedAt });
     for (const button of choiceButtons) button.disabled = true;
     if (active.examMode) {
       selected.classList.add('is-recorded');
@@ -726,7 +738,7 @@
     recordReviewResult(item, correct);
     if (!active.examMode) {
       fillList(byId('solutionText'), item.solution);
-      renderMathText(byId('solutionAnswer'), 'Ответ — ' + item.answer);
+      renderMathText(byId('solutionAnswer'), formatAnswerLine(item, 'Ответ', correctLetter));
       byId('solution').hidden = false;
     }
 
@@ -819,7 +831,7 @@
       const byQuestion = new Map(responses.map(response => [response.id, response]));
       const savedAnswers = deck.map(item => {
         const response = byQuestion.get(item.id);
-        return { id: item.id, status: response?.status || 'unanswered', selected: response?.selected || '', elapsedMs: response?.elapsedMs || 0 };
+        return { id: item.id, status: response?.status || 'unanswered', selected: response?.selected || '', correctLetter: response?.correctLetter || '', elapsedMs: response?.elapsedMs || 0 };
       });
       completedExam = { id: String(startedAt), label, startedAt, finishedAt: Date.now(), durationMs: Date.now() - startedAt, correct, answered, skipped, total: deck.length, answers: savedAnswers };
       examHistory.unshift(completedExam);
@@ -902,7 +914,7 @@
     const item = active.deck[active.index];
     active.locked = true;
     active.skipped++;
-    active.responses.push({ id: item.id, status: 'skipped', selected: '', elapsedMs: Date.now() - active.questionStartedAt });
+    active.responses.push({ id: item.id, status: 'skipped', selected: '', correctLetter: correctChoiceLetter(item), elapsedMs: Date.now() - active.questionStartedAt });
     deferred.add(item.id);
     save(deferredKey, Array.from(deferred));
     paintDeferred();
@@ -1153,7 +1165,7 @@
             review.append(selected);
           }
           const correct = create('p');
-          renderMathText(correct, 'Правильный ответ: ' + item.answer);
+          renderMathText(correct, formatAnswerLine(item, 'Правильный ответ', response.correctLetter || ''));
           review.append(correct);
           const steps = create('ol');
           fillList(steps, item.solution);
@@ -1282,7 +1294,7 @@
         body.append(selected);
       }
       const rightAnswer = create('p', 'exam-review-answer');
-      renderMathText(rightAnswer, 'Правильный ответ: ' + item.answer);
+      renderMathText(rightAnswer, formatAnswerLine(item, 'Правильный ответ', response.correctLetter || ''));
       body.append(rightAnswer);
       body.append(create('h3', '', 'Решение по шагам'));
       const steps = create('ol');
