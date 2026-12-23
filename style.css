@@ -323,7 +323,7 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 .prompt-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -7px 0 15px; }
 .prompt-language { color: #92929b; font-size: 12px; }
 .translate-button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 7px 11px;
   border: 1px solid #315078;
   border-radius: 10px;
@@ -430,7 +430,7 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 .daily-plan-copy { display: grid; gap: 3px; min-width: 0; }
 .daily-plan-copy strong { font-size: 13px; line-height: 1.35; }
 .daily-plan-copy small { color: var(--muted); font-size: 11px; line-height: 1.35; }
-.daily-plan-action { flex: 0 0 auto; min-height: 35px; padding: 6px 9px; border: 1px solid #315942; border-radius: 10px; color: #b6edcf; background: #193024; font-size: 11px; font-weight: 720; }
+.daily-plan-action { flex: 0 0 auto; min-height: 44px; padding: 6px 9px; border: 1px solid #315942; border-radius: 10px; color: #b6edcf; background: #193024; font-size: 11px; font-weight: 720; }
 .daily-plan-action:disabled { border-color: #31363a; color: #8c9390; background: #202326; }
 .exam-review { margin-top: 19px; padding-top: 15px; border-top: 1px solid var(--line); }
 .exam-review-heading h2 { margin-top: 3px; font-size: 20px; letter-spacing: -.025em; }
@@ -652,7 +652,7 @@ dialog::backdrop { background: #090812bc; }
 .review-row strong { color: var(--green); }
 .review-hint { margin: 7px 2px 0; color: var(--muted); font-size: 12px; }
 .prompt-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
-.favorite-toggle { flex: 0 0 38px; width: 38px; height: 36px; border: 1px solid #3b3941; border-radius: 10px; color: #a7a5ae; background: #201f24; font-size: 23px; line-height: 1; }
+.favorite-toggle { flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #3b3941; border-radius: 10px; color: #a7a5ae; background: #201f24; font-size: 23px; line-height: 1; }
 .favorite-toggle.is-saved { color: #ffd879; border-color: #75633a; background: #30291a; }
 .custom-select-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 14px 0 5px; }
 .text-button { padding: 5px 0; border: 0; color: var(--accent); background: transparent; font-size: 12px; font-weight: 700; }

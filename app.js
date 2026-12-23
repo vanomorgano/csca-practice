@@ -163,6 +163,16 @@
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
 
+  function russianCount(count, one, few, many) {
+    const absolute = Math.abs(Number(count));
+    const lastTwo = absolute % 100;
+    if (lastTwo >= 11 && lastTwo <= 14) return many;
+    const last = absolute % 10;
+    if (last === 1) return one;
+    if (last >= 2 && last <= 4) return few;
+    return many;
+  }
+
   function create(tag, className = '', text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -1320,6 +1330,7 @@
     byId('done').textContent = stats.done;
     byId('accuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
     byId('homeDone').textContent = stats.done;
+    byId('homeDoneNoun').textContent = russianCount(stats.done, 'ответ', 'ответа', 'ответов');
     byId('homeAccuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
     const streak = stats.lastDay === localDay() || stats.lastDay === localDay(-1) ? stats.streak : 0;
     byId('streak').textContent = streak;
@@ -1380,7 +1391,7 @@
       const label = create('span', 'weekly-day-label', new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(day.date).replace('.', ''));
       const accuracy = create('small', 'weekly-day-accuracy', day.done ? Math.round(day.correct * 100 / day.done) + '%' : '—');
       column.append(count, track, accuracy, label);
-      column.setAttribute('aria-label', new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(day.date) + ': ' + day.done + ' ответов' + (day.done ? ', точность ' + Math.round(day.correct * 100 / day.done) + '%' : ''));
+      column.setAttribute('aria-label', new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(day.date) + ': ' + day.done + ' ' + russianCount(day.done, 'ответ', 'ответа', 'ответов') + (day.done ? ', точность ' + Math.round(day.correct * 100 / day.done) + '%' : ''));
       return column;
     }));
     container.setAttribute('aria-label', 'Ответов за последние семь дней: ' + days.reduce((sum, day) => sum + day.done, 0));
@@ -1397,7 +1408,7 @@
       const sample = create('small', 'heat-cell-sample', progress.done ? progress.done + ' отв.' : 'Начать');
       cell.append(title, score, sample);
       cell.classList.add(progress.done < 3 ? 'heat-neutral' : progress.accuracy < 50 ? 'heat-low' : progress.accuracy < 75 ? 'heat-medium' : 'heat-high');
-      cell.setAttribute('aria-label', group.title + ' · ' + group.translation + ': ' + (progress.done >= 3 ? progress.accuracy + '% точности на ' + progress.done + ' ответах' : progress.done ? 'пока мало данных, ' + progress.done + ' ответ' : 'нет ответов') + '. Нажми, чтобы тренировать тему.');
+      cell.setAttribute('aria-label', group.title + ' · ' + group.translation + ': ' + (progress.done >= 3 ? progress.accuracy + '% точности на ' + progress.done + ' ' + russianCount(progress.done, 'ответе', 'ответах', 'ответах') : progress.done ? 'пока мало данных, ' + progress.done + ' ' + russianCount(progress.done, 'ответ', 'ответа', 'ответов') : 'нет ответов') + '. Нажми, чтобы тренировать тему.');
       cell.addEventListener('click', () => start(questions.filter(item => item.group === group.id), group.title, false, 'profile'));
       return cell;
     })));
@@ -1434,10 +1445,10 @@
     const secondTopic = groups.find(group => group.id === plan.practiceTopicId) || suggestedSecond;
     const due = (Array.isArray(plan.reviewIds) ? plan.reviewIds : []).map(id => questionById.get(id)).filter(Boolean);
     const tasks = [];
-    if (due.length) tasks.push({ id: 'review', title: 'Вернись к заданиям для повторения', detail: due.length + ' заданий уже пора повторить', action: () => start(due, 'Умное повторение', false, 'home', { dailyPlanTaskId: 'review' }) });
+    if (due.length) tasks.push({ id: 'review', title: 'Вернись к заданиям для повторения', detail: due.length + ' ' + russianCount(due.length, 'задание уже пора повторить', 'задания уже пора повторить', 'заданий уже пора повторить'), action: () => start(due, 'Умное повторение', false, 'home', { dailyPlanTaskId: 'review' }) });
     tasks.push(
-      { id: 'focus', title: firstTopic.done >= 3 ? 'Укрепи слабую тему · ' + firstTopic.title : 'Разбери новую тему · ' + firstTopic.title, detail: firstTopic.done >= 3 ? Math.round(firstTopic.accuracy * 100) + '% точности на ' + firstTopic.done + ' ответах' : firstTopic.done ? firstTopic.done + ' ответов, пока мало для оценки' : 'Пока нет ответов по этой теме', action: () => start(questions.filter(item => item.group === firstTopic.id), firstTopic.title, false, 'home', { count: 8, dailyPlanTaskId: 'focus' }) },
-      { id: 'practice', title: 'Закрепи ещё одну тему · ' + secondTopic.title, detail: secondTopic.done ? secondTopic.done + ' ответов · ' + Math.round(secondTopic.accuracy * 100) + '% точности' : 'В этой теме ещё нет ответов', action: () => start(questions.filter(item => item.group === secondTopic.id), secondTopic.title, false, 'home', { count: 6, dailyPlanTaskId: 'practice' }) }
+      { id: 'focus', title: firstTopic.done >= 3 ? 'Укрепи слабую тему · ' + firstTopic.title : 'Разбери новую тему · ' + firstTopic.title, detail: firstTopic.done >= 3 ? Math.round(firstTopic.accuracy * 100) + '% точности на ' + firstTopic.done + ' ' + russianCount(firstTopic.done, 'ответе', 'ответах', 'ответах') : firstTopic.done ? firstTopic.done + ' ' + russianCount(firstTopic.done, 'ответ', 'ответа', 'ответов') + ', пока мало для оценки' : 'Пока нет ответов по этой теме', action: () => start(questions.filter(item => item.group === firstTopic.id), firstTopic.title, false, 'home', { count: 8, dailyPlanTaskId: 'focus' }) },
+      { id: 'practice', title: 'Закрепи ещё одну тему · ' + secondTopic.title, detail: secondTopic.done ? secondTopic.done + ' ' + russianCount(secondTopic.done, 'ответ', 'ответа', 'ответов') + ' · ' + Math.round(secondTopic.accuracy * 100) + '% точности' : 'В этой теме ещё нет ответов', action: () => start(questions.filter(item => item.group === secondTopic.id), secondTopic.title, false, 'home', { count: 6, dailyPlanTaskId: 'practice' }) }
     );
     const deck = plan.wordDeck === 'technical' ? 'technical' : 'general';
     const wordAccuracy = wordStats[deck].seen ? Math.round(wordStats[deck].correct * 100 / wordStats[deck].seen) + '% верно' : 'Новые слова без повторов';
@@ -1487,7 +1498,7 @@
         copy.append(create('strong', '', group.title));
         const accuracy = done ? Math.round(correct * 100 / done) + '% точность' : 'Пока нет ответов';
         copy.append(create('small', '', group.translation));
-        copy.append(create('small', '', done ? done + (done === 1 ? ' ответ' : ' ответов') + ' · ' + accuracy : accuracy));
+        copy.append(create('small', '', done ? done + ' ' + russianCount(done, 'ответ', 'ответа', 'ответов') + ' · ' + accuracy : accuracy));
         const button = create('button', 'topic-stat-practice', 'Тренировать →');
         button.type = 'button';
         button.setAttribute('aria-label', 'Тренировать тему ' + group.title);
@@ -1511,7 +1522,7 @@
     byId('reviewDueCount').textContent = due.length;
     byId('reviewDueBtn').disabled = due.length === 0;
     const future = Object.entries(reviewSchedule).filter(([id, record]) => questionById.has(id) && Number.isFinite(record?.dueAt) && record.dueAt > Date.now()).map(([, record]) => record);
-    if (due.length) byId('reviewHint').textContent = due.length + ' заданий уже пора повторить.';
+    if (due.length) byId('reviewHint').textContent = due.length + ' ' + russianCount(due.length, 'задание уже пора повторить.', 'задания уже пора повторить.', 'заданий уже пора повторить.');
     else if (future.length) byId('reviewHint').textContent = 'Следующее повторение ' + relativeTime(Math.min(...future.map(record => record.dueAt))) + '.';
     else byId('reviewHint').textContent = 'После ошибки задание вернётся в повторение по расписанию.';
   }
