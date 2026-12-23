@@ -18,6 +18,9 @@
   const wordReviewKey = 'cscaEnglishWordReview';
   const formulaRecallKey = 'cscaFormulaRecall';
   const dailyPlanKey = 'cscaDailyPlan';
+  const dailyStatsKey = 'cscaDailyStats';
+  const sessionKey = 'cscaActiveSession';
+  const questionNotesKey = 'cscaQuestionNotes';
   const questionReportsKey = 'cscaQuestionReports';
   const wordBank = Array.isArray(window.CSCAWords) ? window.CSCAWords : [];
   const wordById = new Map(wordBank.map(item => [item.id, item]));
@@ -106,6 +109,14 @@
     lastDay: typeof storedStats.lastDay === 'string' ? storedStats.lastDay : '',
     byTopic: storedStats.byTopic && typeof storedStats.byTopic === 'object' ? storedStats.byTopic : {}
   };
+  const storedDailyStats = load(dailyStatsKey);
+  const dailyStats = storedDailyStats && typeof storedDailyStats === 'object' && !Array.isArray(storedDailyStats)
+    ? Object.fromEntries(Object.entries(storedDailyStats).filter(([, value]) => value && Number.isSafeInteger(value.done) && value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0).map(([date, value]) => [date, { done: value.done, correct: Math.min(value.done, value.correct) }]))
+    : {};
+  const storedQuestionNotes = load(questionNotesKey);
+  const questionNotes = storedQuestionNotes && typeof storedQuestionNotes === 'object' && !Array.isArray(storedQuestionNotes)
+    ? Object.fromEntries(Object.entries(storedQuestionNotes).filter(([id, value]) => questionById.has(id) && typeof value === 'string').map(([id, value]) => [id, value.slice(0, 500)]))
+    : {};
   const storedErrors = load(mistakesKey);
   const mistakes = new Set(Array.isArray(storedErrors) ? storedErrors.filter(value => typeof value === 'string') : []);
   const storedDeferred = load(deferredKey);
@@ -526,20 +537,25 @@
       responses: [],
       dailyPlanTaskId: options.dailyPlanTaskId || null
     };
+    presentActiveSession(false);
+  }
 
+  function presentActiveSession(restoreQuestion) {
+    if (!active) return;
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
     byId('appNav').hidden = true;
     byId('statsBtn').hidden = true;
     byId('practiceView').hidden = false;
     byId('quiz').hidden = false;
     byId('result').hidden = true;
-    byId('examClock').hidden = !hasTimer;
-    byId('backLabel').textContent = originTab === 'home' ? 'На главную' : 'Назад';
+    byId('examClock').hidden = !active.timed;
+    byId('backLabel').textContent = active.originTab === 'home' ? 'На главную' : 'Назад';
     byId('examClockLabel').textContent = active.examMode ? 'Время пробника' : 'Общее время';
     byId('examTimer').setAttribute('aria-label', byId('examClockLabel').textContent);
-    byId('modeLabel').textContent = label;
     document.querySelector('.shell').classList.add('is-practice');
-    showQuestion();
+    byId('modeLabel').textContent = active.label;
+    showQuestion(restoreQuestion);
+    saveActiveSession();
     clockInterval = setInterval(updateClocks, 250);
   }
 
@@ -548,11 +564,13 @@
     element.focus({ preventScroll: true });
   }
 
-  function showQuestion() {
+  function showQuestion(restore = false) {
     const item = active.deck[active.index];
-    active.locked = false;
-    active.questionStartedAt = Date.now();
-    active.questionDeadline = Date.now() + (active.timed ? active.durationMs / active.deck.length : questionDuration);
+    if (!restore) {
+      active.locked = false;
+      active.questionStartedAt = Date.now();
+      active.questionDeadline = Date.now() + (active.timed ? active.durationMs / active.deck.length : questionDuration);
+    }
     const finalQuestion = active.index === active.deck.length - 1;
 
     byId('qcount').textContent = (active.index + 1) + ' / ' + active.deck.length;
@@ -562,6 +580,10 @@
     byId('theory').hidden = active.examMode;
     byId('theoryTitle').textContent = item.lesson;
     fillList(byId('theoryText'), item.theory);
+    byId('questionNote').hidden = active.examMode;
+    byId('questionNote').open = false;
+    byId('questionNoteInput').value = questionNotes[item.id] || '';
+    byId('questionNoteStatus').textContent = questionNotes[item.id] ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
     byId('solution').open = false;
     byId('solution').hidden = true;
     byId('feedback').hidden = true;
@@ -584,9 +606,99 @@
       return button;
     });
     byId('choices').replaceChildren(...choiceButtons);
+    if (restore && active.locked) restoreAnsweredQuestion(item);
     paintProgress();
     updateClocks();
     if (active) focusAtTop(byId('prompt'));
+    saveActiveSession();
+  }
+
+  function restoreAnsweredQuestion(item) {
+    const response = active.responses.slice().reverse().find(entry => entry.id === item.id && ['correct', 'wrong'].includes(entry.status));
+    if (!response) return;
+    byId('skipBtn').hidden = true;
+    byId('nextBtn').hidden = false;
+    for (const button of choiceButtons) {
+      const value = button.querySelector('.choice-value').textContent;
+      button.disabled = true;
+      if (active.examMode) {
+        if (value === response.selected) {
+          button.classList.add('is-recorded');
+          button.querySelector('.choice-result').textContent = '•';
+        }
+      } else {
+        if (value === item.answer) showChoiceResult(button, true);
+        else if (value === response.selected) showChoiceResult(button, false);
+      }
+    }
+    byId('feedback').hidden = false;
+    byId('feedback').classList.toggle('is-wrong', !active.examMode && response.status === 'wrong');
+    byId('feedback').textContent = active.examMode ? 'Ответ записан.' : response.status === 'correct' ? 'Верно! Подробное решение ниже.' : 'Неверно. Подробное решение ниже.';
+    if (!active.examMode) {
+      fillList(byId('solutionText'), item.solution);
+      renderMathText(byId('solutionAnswer'), 'Ответ — ' + item.answer);
+      byId('solution').hidden = false;
+    }
+  }
+
+  function readSavedSession() {
+    const saved = load(sessionKey);
+    if (!saved || !Array.isArray(saved.deck) || !saved.deck.length) return null;
+    const deck = saved.deck.map(id => typeof id === 'string' ? questionById.get(id) : null);
+    if (deck.some(item => !item) || !Number.isSafeInteger(saved.index) || saved.index < 0 || saved.index >= deck.length) return null;
+    return { ...saved, deck };
+  }
+
+  function paintResumeSession() {
+    const card = byId('resumeSessionCard');
+    if (!card) return;
+    const saved = active ? null : readSavedSession();
+    card.hidden = !saved;
+    if (!saved) return;
+    const answered = nonNegativeInt(saved.answered) + nonNegativeInt(saved.skipped);
+    byId('resumeSessionDescription').textContent = saved.label + ' · вопрос ' + (saved.index + 1) + ' из ' + saved.deck.length + (answered ? ' · уже пройдено ' + answered : ' · можно начать сейчас');
+  }
+
+  function saveActiveSession() {
+    if (!active) return;
+    save(sessionKey, { ...active, deck: active.deck.map(item => item.id) });
+    paintResumeSession();
+  }
+
+  function resumeSavedSession() {
+    const saved = readSavedSession();
+    if (!saved) {
+      save(sessionKey, null);
+      paintResumeSession();
+      return;
+    }
+    active = {
+      ...saved,
+      deck: saved.deck,
+      responses: Array.isArray(saved.responses) ? saved.responses.filter(response => questionById.has(response?.id)) : [],
+      locked: Boolean(saved.locked),
+      answered: nonNegativeInt(saved.answered),
+      skipped: nonNegativeInt(saved.skipped),
+      correct: nonNegativeInt(saved.correct),
+      originTab: ['home', 'practice', 'profile', 'reference'].includes(saved.originTab) ? saved.originTab : 'home'
+    };
+    lastOriginTab = active.originTab;
+    presentActiveSession(true);
+  }
+
+  function recordDailyAnswer(correct) {
+    const today = localDay();
+    const entry = dailyStats[today] || { done: 0, correct: 0 };
+    entry.done++;
+    if (correct) entry.correct++;
+    dailyStats[today] = entry;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 90);
+    for (const date of Object.keys(dailyStats)) {
+      const [year, month, day] = date.split('-').map(Number);
+      if (new Date(year, month - 1, day) < cutoff) delete dailyStats[date];
+    }
+    save(dailyStatsKey, dailyStats);
   }
 
   function answer(selected, value, item) {
@@ -626,6 +738,7 @@
     topicProgress.correct = nonNegativeInt(topicProgress.correct) + (correct ? 1 : 0);
     stats.byTopic[item.group] = topicProgress;
     recordActiveDay();
+    recordDailyAnswer(correct);
     save(statsKey, stats);
     paintStats();
 
@@ -641,6 +754,7 @@
     byId('nextBtn').hidden = false;
     if (active.answered + active.skipped === active.deck.length) active.examDeadline = null;
     paintProgress();
+    saveActiveSession();
   }
 
   function showChoiceResult(button, correct) {
@@ -714,6 +828,7 @@
       byId('historyCount').textContent = examHistory.length;
     }
     if (dailyPlanTaskId) markDailyPlanTaskComplete(dailyPlanTaskId);
+    save(sessionKey, null);
     active = null;
     stopClock();
     byId('examClock').hidden = true;
@@ -740,6 +855,7 @@
   }
 
   function showTab(tab, moveFocus = false) {
+    if (active) saveActiveSession();
     active = null;
     wordSession = null;
     stopClock();
@@ -1172,6 +1288,7 @@
       const steps = create('ol');
       fillList(steps, item.solution);
       body.append(steps);
+      if (questionNotes[item.id]) body.append(create('p', 'exam-review-note', 'Твоя заметка: ' + questionNotes[item.id]));
       const report = create('button', 'question-report-button', 'Сообщить о проблеме в этом задании');
       report.type = 'button';
       report.addEventListener('click', () => openQuestionReport(item));
@@ -1198,9 +1315,80 @@
     byId('wrongCount').textContent = lists.current.length + lists.archived.length;
     byId('favoriteCount').textContent = favorites.size + formulaFavorites.size;
     byId('historyCount').textContent = examHistory.length;
+    paintResumeSession();
+    paintWeeklyProgress();
+    paintTopicHeatmap();
     paintTopicStats();
+    paintWeakSpotsButton();
     paintReviewQueue();
     paintDailyPlan();
+  }
+
+  function getTopicProgress(group) {
+    const record = stats.byTopic[group.id] || { done: 0, correct: 0 };
+    const done = nonNegativeInt(record.done);
+    return { done, correct: Math.min(done, nonNegativeInt(record.correct)), accuracy: done ? Math.round(Math.min(done, nonNegativeInt(record.correct)) * 100 / done) : null };
+  }
+
+  function rankedWeakTopics() {
+    const groups = modules.flatMap(module => module.groups.map(group => ({ ...group, ...getTopicProgress(group) })));
+    const measured = groups.filter(group => group.done >= 3).sort((a, b) => a.accuracy - b.accuracy || b.done - a.done);
+    const unmeasured = groups.filter(group => group.done < 3).sort((a, b) => a.done - b.done || a.title.localeCompare(b.title, 'ru'));
+    return [...measured, ...unmeasured].slice(0, Math.min(3, groups.length));
+  }
+
+  function paintWeakSpotsButton() {
+    const topics = rankedWeakTopics();
+    const measured = topics.filter(topic => topic.done >= 3).length;
+    byId('weakSpotsBtn').querySelector('span').textContent = measured ? 'Тренировка слабых тем' : 'Проверить темы';
+    byId('weakSpotsCount').textContent = topics.length + (topics.length === 1 ? ' тема' : ' темы');
+    byId('weakSpotsBtn').setAttribute('aria-label', measured
+      ? 'Начать тренировку по ' + measured + ' слабым темам'
+      : 'Начать тренировку по темам без достаточной статистики');
+  }
+
+  function paintWeeklyProgress() {
+    const container = byId('weeklyProgress');
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const offset = index - 6;
+      const key = localDay(offset);
+      const value = dailyStats[key] || { done: 0, correct: 0 };
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return { key, date, done: nonNegativeInt(value.done), correct: Math.min(nonNegativeInt(value.done), nonNegativeInt(value.correct)) };
+    });
+    const maxDone = Math.max(1, ...days.map(day => day.done));
+    container.replaceChildren(...days.map(day => {
+      const column = create('div', 'weekly-day');
+      const count = create('strong', 'weekly-day-count', String(day.done));
+      const track = create('span', 'weekly-day-track');
+      const bar = create('span', 'weekly-day-bar');
+      bar.style.height = Math.max(day.done ? 9 : 4, day.done / maxDone * 100) + '%';
+      track.append(bar);
+      const label = create('span', 'weekly-day-label', new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(day.date).replace('.', ''));
+      const accuracy = create('small', 'weekly-day-accuracy', day.done ? Math.round(day.correct * 100 / day.done) + '%' : '—');
+      column.append(count, track, accuracy, label);
+      column.setAttribute('aria-label', new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(day.date) + ': ' + day.done + ' ответов' + (day.done ? ', точность ' + Math.round(day.correct * 100 / day.done) + '%' : ''));
+      return column;
+    }));
+    container.setAttribute('aria-label', 'Ответов за последние семь дней: ' + days.reduce((sum, day) => sum + day.done, 0));
+  }
+
+  function paintTopicHeatmap() {
+    const container = byId('topicHeatmap');
+    container.replaceChildren(...modules.flatMap(module => module.groups.map(group => {
+      const progress = getTopicProgress(group);
+      const cell = create('button', 'heat-cell');
+      cell.type = 'button';
+      const title = create('strong', 'heat-cell-title', group.title);
+      const score = create('span', 'heat-cell-score', group.translation + ' · ' + (progress.done >= 3 ? progress.accuracy + '%' : progress.done ? 'мало данных' : 'пока без ответов'));
+      const sample = create('small', 'heat-cell-sample', progress.done ? progress.done + ' отв.' : 'Начать');
+      cell.append(title, score, sample);
+      cell.classList.add(progress.done < 3 ? 'heat-neutral' : progress.accuracy < 50 ? 'heat-low' : progress.accuracy < 75 ? 'heat-medium' : 'heat-high');
+      cell.setAttribute('aria-label', group.title + ' · ' + group.translation + ': ' + (progress.done >= 3 ? progress.accuracy + '% точности на ' + progress.done + ' ответах' : progress.done ? 'пока мало данных, ' + progress.done + ' ответ' : 'нет ответов') + '. Нажми, чтобы тренировать тему.');
+      cell.addEventListener('click', () => start(questions.filter(item => item.group === group.id), group.title, false, 'profile'));
+      return cell;
+    })));
   }
 
   function paintDailyPlan() {
@@ -1327,7 +1515,7 @@
   function updateResetDescription() {
     const resetAll = byId('resetAllRadio').checked;
     byId('resetDescription').textContent = resetAll
-      ? 'Будут удалены вся статистика, история пробников, ошибки, расписания повторений, отложенные задания, избранное и план на сегодня. Язык условий сохранится. Это действие нельзя отменить.'
+      ? 'Будут удалены вся статистика, история пробников, заметки к заданиям, незаконченная тренировка, ошибки, расписания повторений, отложенные задания, избранное и план на сегодня. Язык условий сохранится. Это действие нельзя отменить.'
       : 'Будут сброшены общая статистика, статистика по темам и точность тренажёра слов. План на сегодня будет подобран заново; история, ошибки, повторения, отложенные задания, избранное и расписания формул и слов останутся. Это действие нельзя отменить.';
     byId('confirmResetBtn').textContent = resetAll ? 'Сбросить весь прогресс' : 'Сбросить статистику';
   }
@@ -1347,6 +1535,8 @@
     stats.lastDay = '';
     stats.byTopic = {};
     save(statsKey, stats);
+    for (const date of Object.keys(dailyStats)) delete dailyStats[date];
+    save(dailyStatsKey, dailyStats);
     wordStats = { technical: { seen: 0, correct: 0 }, general: { seen: 0, correct: 0 } };
     save(wordStatsKey, wordStats);
     save(dailyPlanKey, null);
@@ -1367,6 +1557,9 @@
       save(examHistoryKey, []);
       save(reviewKey, {});
       save(wordReviewKey, wordReview);
+      for (const id of Object.keys(questionNotes)) delete questionNotes[id];
+      save(questionNotesKey, questionNotes);
+      save(sessionKey, null);
       paintDeferred();
     }
 
@@ -1641,6 +1834,27 @@
     start(getMistakeLists().current, 'Работа над ошибками');
   });
   byId('statsBtn').addEventListener('click', () => showTab('profile', true));
+  byId('weakSpotsBtn').addEventListener('click', () => {
+    const topics = rankedWeakTopics();
+    const ids = new Set(topics.map(topic => topic.id));
+    const pool = questions.filter(item => ids.has(item.group));
+    const hasMeasuredTopic = topics.some(topic => topic.done >= 3);
+    if (pool.length) start(pool, (hasMeasuredTopic ? 'Слабые темы · ' : 'Проверка тем · ') + topics.map(topic => topic.title).join(', '), false, 'profile', { count: 15 });
+  });
+  byId('resumeSessionBtn').addEventListener('click', resumeSavedSession);
+  byId('discardSessionBtn').addEventListener('click', () => {
+    save(sessionKey, null);
+    paintResumeSession();
+  });
+  byId('questionNoteInput').addEventListener('input', () => {
+    const item = active?.deck[active.index];
+    if (!item) return;
+    const value = byId('questionNoteInput').value;
+    if (value.trim()) questionNotes[item.id] = value.slice(0, 500);
+    else delete questionNotes[item.id];
+    save(questionNotesKey, questionNotes);
+    byId('questionNoteStatus').textContent = value.trim() ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
+  });
   byId('deferredBtn').addEventListener('click', showDeferred);
   byId('resetProgressBtn').addEventListener('click', openResetDialog);
   byId('resetStatsRadio').addEventListener('change', updateResetDescription);
@@ -1661,7 +1875,11 @@
     cards.forEach(card => { card.open = expand; });
     byId('examReviewToggle').textContent = expand ? 'Свернуть все' : 'Раскрыть все';
   });
-  document.addEventListener('visibilitychange', updateClocks);
+  document.addEventListener('visibilitychange', () => {
+    updateClocks();
+    if (document.visibilityState === 'hidden') saveActiveSession();
+  });
+  window.addEventListener('pagehide', saveActiveSession);
 
   for (const module of modules) {
     for (const group of module.groups) {

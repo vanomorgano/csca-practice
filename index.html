@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=24">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="manifest" href="manifest.json?v=26">
+  <link rel="stylesheet" href="style.css?v=26">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=24"></script>
-  <script defer src="vocabulary.js?v=24"></script>
-  <script defer src="app.js?v=24"></script>
+  <script defer src="questions.js?v=26"></script>
+  <script defer src="vocabulary.js?v=26"></script>
+  <script defer src="app.js?v=26"></script>
 </head>
 <body>
   <div class="shell">
@@ -57,6 +57,11 @@
           </div>
         </section>
         <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
+
+        <section class="resume-session panel" id="resumeSessionCard" hidden aria-labelledby="resumeSessionTitle">
+          <div class="resume-session-copy"><p class="eyebrow">НЕЗАКОНЧЕННАЯ СЕССИЯ</p><h2 id="resumeSessionTitle">Продолжить тренировку</h2><p id="resumeSessionDescription" class="panel-note"></p></div>
+          <div class="resume-session-actions"><button type="button" class="primary-button" id="resumeSessionBtn">Продолжить →</button><button type="button" class="text-button" id="discardSessionBtn">Закончить сессию</button></div>
+        </section>
 
         <section class="mode-section" aria-labelledby="modeTitle">
           <div class="section-heading-line">
@@ -169,6 +174,9 @@
             <div><dt>Точность</dt><dd id="accuracy">—</dd></div>
             <div><dt>Дней подряд</dt><dd id="streak">0</dd></div>
           </dl>
+          <button type="button" class="row-button weak-spots-button" id="weakSpotsBtn">
+            <span>Тренировка слабых тем</span><strong id="weakSpotsCount">3 темы</strong><span aria-hidden="true">→</span>
+          </button>
           <button type="button" class="row-button" id="wrongBtn">
             <span>Мои ошибки</span><strong id="wrongCount">0</strong><span aria-hidden="true">→</span>
           </button>
@@ -191,6 +199,16 @@
           <button type="button" class="row-button reset-open-button" id="resetProgressBtn">
             <span>Сбросить прогресс</span><span aria-hidden="true">↺</span>
           </button>
+        </section>
+        <section class="panel weekly-progress-panel" aria-labelledby="weeklyProgressTitle">
+          <h2 id="weeklyProgressTitle" class="section-title">Последние 7 дней</h2>
+          <p class="panel-note">Сколько заданий решено и точность по дням.</p>
+          <div id="weeklyProgress" class="weekly-progress" role="img" aria-label="Прогресс за последние семь дней"></div>
+        </section>
+        <section class="panel topic-heatmap-panel" aria-labelledby="topicHeatmapTitle">
+          <h2 id="topicHeatmapTitle" class="section-title">Карта тем</h2>
+          <p class="panel-note">Нажми на тему, чтобы сразу потренироваться. Для надёжной оценки нужно хотя бы 3 ответа.</p>
+          <div id="topicHeatmap" class="topic-heatmap"></div>
         </section>
         <section class="panel topic-stats-panel" aria-labelledby="topicStatsTitle">
           <h2 id="topicStatsTitle" class="section-title">Статистика по темам</h2>
@@ -249,6 +267,15 @@
           <details class="disclosure theory" id="theory">
             <summary><span class="disclosure-icon" aria-hidden="true">ƒ</span> Сначала теория по теме</summary>
             <div class="disclosure-body"><h2 id="theoryTitle"></h2><ol id="theoryText"></ol></div>
+          </details>
+
+          <details class="disclosure question-note" id="questionNote">
+            <summary><span class="disclosure-icon" aria-hidden="true">✎</span> Моя заметка к заданию</summary>
+            <div class="disclosure-body">
+              <label class="question-note-label" for="questionNoteInput">Запиши, что хочешь вспомнить при следующем повторении.</label>
+              <textarea id="questionNoteInput" class="question-note-input" rows="3" maxlength="500" placeholder="Например: здесь я часто забываю перевернуть знак неравенства."></textarea>
+              <p id="questionNoteStatus" class="question-note-status" role="status">Заметка сохранится на этом устройстве.</p>
+            </div>
           </details>
 
           <div class="choices" id="choices" role="group" aria-label="Варианты ответа"></div>
