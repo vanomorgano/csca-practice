@@ -450,10 +450,10 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 .exam-review-body ol { margin: 6px 0 0; padding-left: 20px; }
 .exam-review-body li + li { margin-top: 6px; }
 .exam-review-body .question-report-button { margin-top: 10px; }
-.question-report-button { display: block; min-height: 39px; margin: 5px auto; padding: 6px 10px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 11px; }
+.question-report-button { display: block; min-height: 44px; margin: 5px auto; padding: 6px 10px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 11px; }
 .question-report-button:hover { color: var(--accent); background: #ffffff08; }
 .pool-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: #111216; }
-.pool-mode-button { min-height: 38px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; font-weight: 650; }
+.pool-mode-button { min-height: 44px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; font-weight: 650; }
 .pool-mode-button.is-active { color: var(--text); background: #292832; }
 .report-type-label, .report-note-label { display: grid; gap: 6px; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .report-type-label select, .report-note-label textarea { width: 100%; min-height: 43px; padding: 10px; border: 1px solid #3a3b42; border-radius: 10px; color: var(--text); background: #111216; font: inherit; font-size: 13px; }
@@ -472,7 +472,7 @@ footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 15px;
 .formula-done { margin: 14px 0; padding: 14px; border: 1px solid #315942; border-radius: 12px; color: #c4f1d8; background: #16271f; font-size: 13px; line-height: 1.5; }
 .formula-done + .secondary-button { margin-bottom: 10px; }
 .formula-recall-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
-.formula-recall-actions button { min-height: 43px; padding: 8px; font-size: 12px; }
+.formula-recall-actions button { min-height: 44px; padding: 8px; font-size: 12px; }
 .feedback { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .feedback strong { color: var(--green); }
 .feedback.is-wrong strong { color: var(--red); }
@@ -690,7 +690,7 @@ dialog::backdrop { background: #090812bc; }
 .reference-pitfalls h4 { margin: 0 0 5px; color: #f0c98e; font-size: 12px; }
 .reference-pitfalls ul { display: grid; gap: 5px; margin: 0; padding-left: 18px; color: #ddd0bc; font-size: 12px; line-height: 1.5; }
 .reference-empty { padding: 16px; border: 1px dashed #3a3b42; border-radius: 12px; color: var(--muted); text-align: center; }
-.icon-action { flex: 0 0 auto; min-height: 34px; padding: 5px 8px; border: 1px solid #42414a; border-radius: 9px; color: var(--muted); background: #18181c; font-size: 11px; font-weight: 650; }
+.icon-action { flex: 0 0 auto; min-height: 44px; padding: 5px 8px; border: 1px solid #42414a; border-radius: 9px; color: var(--muted); background: #18181c; font-size: 11px; font-weight: 650; }
 .formula-favorite[aria-pressed="true"] { color: #ffd879; border-color: #75633a; }
 .reference-formula { margin: 10px 0 7px; padding: 9px 10px; border: 1px solid #334960; border-radius: 9px; color: #c5dcff; background: #172333; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .reference-explanation, .reference-example { color: #d1d1d7; font-size: 13px; line-height: 1.5; }
@@ -1026,7 +1026,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .word-deck-button.general .word-deck-arrow { color: #b6a4ff; }
 .english-view { width: min(100%, 760px); margin-inline: auto; }
 .word-view-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.word-view-top .quiet-button { min-height: 42px; }
+.word-view-top .quiet-button { min-height: 44px; }
 .word-retry-top { color: #ccbfff; }
 .word-view-heading { margin: 20px 2px 15px; }
 .word-view-heading .eyebrow { color: #a8edc5; }
@@ -1107,7 +1107,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .resume-session-copy h2 { margin-top: 2px; font-size: 16px; }
 .resume-session-copy .panel-note { margin: 3px 0 0; font-size: 11px; }
 .resume-session-actions { display: grid; justify-items: end; gap: 4px; }
-.resume-session-actions .primary-button { min-height: 39px; padding: 7px 11px; font-size: 12px; }
+.resume-session-actions .primary-button { min-height: 44px; padding: 7px 11px; font-size: 12px; }
 .resume-session-actions .text-button { color: #b6b5bf; font-size: 11px; }
 .weak-spots-button { border-color: #384b61; background: linear-gradient(100deg, #172431, #202024 75%); }
 .weak-spots-button strong { color: #9dc5ff; }
