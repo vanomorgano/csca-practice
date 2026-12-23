@@ -630,7 +630,7 @@
   }
 
   function formatAnswerLine(item, label = 'Ответ', letter = correctChoiceLetter(item)) {
-    return label + ': ' + (letter ? letter + ' — ' : '') + item.answer;
+    return label + ': ' + (letter ? letter + '. ' : '') + item.answer;
   }
 
   function restoreAnsweredQuestion(item) {
@@ -1175,7 +1175,7 @@
             review.append(selected);
           }
           const correct = create('p');
-          renderMathText(correct, formatAnswerLine(item, 'Правильный ответ', response.correctLetter || ''));
+          renderMathText(correct, formatAnswerLine(item, 'Ответ', response.correctLetter || ''));
           review.append(correct);
           const steps = create('ol');
           fillList(steps, item.solution);
@@ -1304,7 +1304,7 @@
         body.append(selected);
       }
       const rightAnswer = create('p', 'exam-review-answer');
-      renderMathText(rightAnswer, formatAnswerLine(item, 'Правильный ответ', response.correctLetter || ''));
+      renderMathText(rightAnswer, formatAnswerLine(item, 'Ответ', response.correctLetter || ''));
       body.append(rightAnswer);
       body.append(create('h3', '', 'Решение по шагам'));
       const steps = create('ol');
