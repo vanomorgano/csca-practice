@@ -1087,6 +1087,70 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
   .word-view-top .quiet-button { padding-inline: 9px; font-size: 11px; }
 }
 
+html.is-card-mode { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.is-card-mode body { position: fixed; top: var(--card-scroll-offset, 0px); left: 0; right: 0; width: 100%; }
+html.is-word-mode body { top: var(--word-viewport-top, 0px); height: var(--word-viewport-height, 100dvh); min-height: 0; overflow: hidden; padding: 0; }
+html.is-word-mode .shell {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
+  padding: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+html.is-word-mode .topbar { flex: 0 0 auto; margin-bottom: 8px; }
+html.is-word-mode main, html.is-word-mode .english-view { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; }
+html.is-word-mode .word-view-top, html.is-word-mode .word-view-heading { flex: 0 0 auto; }
+html.is-word-mode .word-view-heading { margin: 8px 2px; }
+html.is-word-mode .word-view-heading h1 { font-size: clamp(22px, 5vw, 34px); }
+html.is-word-mode .word-session-card {
+  display: flex; flex: 1 1 0; min-height: 0; max-height: 650px; flex-direction: column;
+  padding: clamp(10px, 2.8vw, 20px);
+}
+html.is-word-mode .word-session-progress, html.is-word-mode .word-progress-track,
+html.is-word-mode .word-status-slot, html.is-word-mode .word-swipe-hint,
+html.is-word-mode .word-self-actions, html.is-word-mode .word-next-button,
+html.is-word-mode .word-feedback, html.is-word-mode .word-answer-reveal { flex: 0 0 auto; }
+html.is-word-mode .word-progress-track { margin-top: 6px; }
+html.is-word-mode .word-card-stage { flex: 1 1 0; min-height: 0; margin-top: 10px; }
+html.is-word-mode .word-face {
+  display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: 0;
+  padding: clamp(10px, 3vw, 22px);
+}
+html.is-word-mode .word-face > * { flex: 0 0 auto; }
+html.is-word-mode .word-status-slot { height: 42px; }
+html.is-word-mode .word-self-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+html.is-word-mode .word-swipe-hint { line-height: 1.25; }
+html.is-word-mode .word-next-button { margin-top: 8px; }
+html.is-word-mode .word-result-card { max-height: 100%; }
+
+@media (max-height: 550px) {
+  html.is-word-mode .topbar, html.is-word-mode .word-view-heading .eyebrow, html.is-word-mode .word-swipe-hint { display: none; }
+  html.is-word-mode .word-view-top .quiet-button { min-height: 36px; }
+  html.is-word-mode .word-view-heading { margin: 4px 2px; }
+  html.is-word-mode .word-view-heading h1 { font-size: 20px; }
+  html.is-word-mode .word-session-card { padding: 8px; }
+  html.is-word-mode .word-card-stage { margin-top: 6px; }
+  html.is-word-mode .word-face { padding: 8px 12px; }
+  html.is-word-mode .word-face h2 { font-size: 21px; }
+  html.is-word-mode .word-example { margin-top: 5px; padding: 5px 8px; font-size: 12px; }
+  html.is-word-mode .word-input-label, html.is-word-mode .word-answer-input, html.is-word-mode .word-check-button { margin-top: 5px; }
+  html.is-word-mode .word-answer-input, html.is-word-mode .word-check-button,
+  html.is-word-mode .word-unknown-button, html.is-word-mode .word-know-button { min-height: 38px; }
+  html.is-word-mode .word-status-slot { height: 32px; }
+}
+html.has-word-keyboard .topbar, html.has-word-keyboard .word-view-heading,
+html.has-word-keyboard .word-swipe-hint, html.has-word-keyboard .word-status-slot,
+html.has-word-keyboard .word-self-actions, html.has-word-keyboard .word-example { display: none; }
+html.has-word-keyboard .word-view-top .quiet-button { min-height: 36px; }
+html.has-word-keyboard .word-session-card { padding: 8px; }
+html.has-word-keyboard .word-card-stage { margin-top: 6px; }
+html.has-word-keyboard .word-face { padding: 8px 12px; }
+html.has-word-keyboard .word-face h2 { font-size: 21px; }
+html.has-word-keyboard .word-input-label, html.has-word-keyboard .word-answer-input,
+html.has-word-keyboard .word-check-button { margin-top: 5px; }
+html.has-word-keyboard .word-answer-input, html.has-word-keyboard .word-check-button { min-height: 38px; }
+@media (max-height: 350px) {
+  html.is-word-mode .word-view-heading, html.is-word-mode .word-example,
+  html.is-word-mode .word-prompt-label, html.is-word-mode .word-status-slot { display: none; }
+}
+
 /* Equal practice cards in one row on phones. */
 #homeTab .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 #homeTab .mode-card { grid-column: auto; min-width: 0; height: 100%; }

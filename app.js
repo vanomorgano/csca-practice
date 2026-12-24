@@ -153,6 +153,8 @@
   let wordDragOffset = 0;
   let wordStageWidth = 0;
   let wordMeasureFrame = 0;
+  let cardScrollPosition = null;
+  let wordViewportBaseline = 0;
   let formulaSession = null;
   let reportItem = null;
   let poolMode = 'topic';
@@ -337,6 +339,47 @@
     }
   }
 
+  function updateWordViewport() {
+    const root = document.documentElement;
+    if (!root.classList.contains('is-word-mode')) return;
+    const viewport = window.visualViewport;
+    const height = viewport?.height || window.innerHeight;
+    const editing = document.activeElement === byId('wordAnswerInput');
+    if (!editing) wordViewportBaseline = height;
+    root.style.setProperty('--word-viewport-height', `${Math.round(height)}px`);
+    root.style.setProperty('--word-viewport-top', `${Math.round(viewport?.offsetTop || 0)}px`);
+    root.classList.toggle('has-word-keyboard', editing && wordViewportBaseline - height > 100);
+  }
+
+  function lockCardScroll(mode) {
+    const root = document.documentElement;
+    if (root.classList.contains(`is-${mode}-mode`)) return;
+    if (cardScrollPosition === null) cardScrollPosition = window.scrollY;
+    root.style.setProperty('--card-scroll-offset', `${-cardScrollPosition}px`);
+    root.classList.add('is-card-mode', `is-${mode}-mode`);
+    if (mode === 'word') {
+      wordViewportBaseline = window.visualViewport?.height || window.innerHeight;
+      updateWordViewport();
+    }
+  }
+
+  function unlockCardScroll(mode) {
+    const root = document.documentElement;
+    if (!root.classList.contains(`is-${mode}-mode`)) return;
+    root.classList.remove(`is-${mode}-mode`);
+    if (mode === 'word') {
+      root.classList.remove('has-word-keyboard');
+      root.style.removeProperty('--word-viewport-height');
+      root.style.removeProperty('--word-viewport-top');
+    }
+    if (root.classList.contains('is-word-mode') || root.classList.contains('is-formula-mode')) return;
+    root.classList.remove('is-card-mode');
+    root.style.removeProperty('--card-scroll-offset');
+    const scrollY = cardScrollPosition || 0;
+    cardScrollPosition = null;
+    window.scrollTo(0, scrollY);
+  }
+
   function startWordSession(deck, onlyIds = null, dailyPlanTaskId = null) {
     const deckItems = wordBank.filter(item => item.deck === deck);
     const chosenIds = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
@@ -358,9 +401,10 @@
     const technical = deck === 'technical';
     byId('englishTitle').textContent = technical ? 'Технический английский' : 'Обычные английские слова';
     byId('wordDeckLabel').textContent = technical ? 'ТЕХНИЧЕСКИЙ АНГЛИЙСКИЙ' : 'ОБЩИЕ СЛОВА';
+    window.scrollTo(0, 0);
+    lockCardScroll('word');
     showWordCard();
     sizeWordCardStage();
-    window.scrollTo(0, 0);
     byId('englishTitle').focus({ preventScroll: true });
   }
 
@@ -423,24 +467,7 @@
 
   function sizeWordCardStage() {
     if (!wordSession || byId('englishView').hidden || wordSession.index >= wordSession.cards.length) return;
-    const stage = byId('wordCardStage');
-    const width = stage.getBoundingClientRect().width;
-    if (!width) return;
-    wordStageWidth = width;
-    const meter = cloneWordFace();
-    meter.classList.add('word-measure');
-    meter.style.transform = '';
-    meter.querySelector('input').disabled = false;
-    meter.querySelector('.word-check-button').hidden = false;
-    stage.append(meter);
-    let height = 0;
-    for (const card of wordSession.cards) {
-      meter.querySelector('h2').textContent = card.ru;
-      meter.querySelector('.word-example').textContent = card.example;
-      height = Math.max(height, meter.getBoundingClientRect().height);
-    }
-    meter.remove();
-    stage.style.setProperty('--word-card-height', `${Math.ceil(height)}px`);
+    wordStageWidth = byId('wordCardStage').getBoundingClientRect().width;
   }
 
   function normaliseWordAnswer(value) {
@@ -690,6 +717,7 @@
 
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
     if (!list.length) return;
+    unlockCardScroll('word');
     wordSession = null;
     stopClock();
     const requestedCount = Number.isSafeInteger(options.count) ? options.count : (timed ? examSize : list.length);
@@ -1068,6 +1096,7 @@
   }
 
   function showTab(tab, moveFocus = false) {
+    unlockCardScroll('word');
     if (active) {
       pauseQuestionClock();
       saveActiveSession();
@@ -1428,7 +1457,11 @@
     byId('formulaFlashcard').hidden = false;
     byId('formulaRestartBtn').hidden = true;
     showFormulaCard();
-    if (!byId('formulaPracticeDialog').open) byId('formulaPracticeDialog').showModal();
+    if (!byId('formulaPracticeDialog').open) {
+      lockCardScroll('formula');
+      try { byId('formulaPracticeDialog').showModal(); }
+      catch (error) { unlockCardScroll('formula'); throw error; }
+    }
   }
 
   function showFormulaCard() {
@@ -1944,6 +1977,9 @@
   });
   byId('referenceBtn').addEventListener('click', openReference);
   byId('formulaPracticeBtn').addEventListener('click', startFormulaPractice);
+  byId('formulaPracticeDialog').addEventListener('close', () => {
+    if (!byId('formulaPracticeDialog').open) unlockCardScroll('formula');
+  });
   byId('revealFormulaBtn').addEventListener('click', () => {
     byId('formulaFlashcardPrompt').hidden = true;
     byId('formulaFlashcardAnswer').hidden = false;
@@ -2051,9 +2087,22 @@
   });
   window.addEventListener('blur', cancelWordPointer);
   window.addEventListener('wheel', event => {
-    if (wordPointerHeld !== null && event.cancelable) event.preventDefault();
+    const root = document.documentElement;
+    const inFormulaDialog = root.classList.contains('is-formula-mode') && event.target.closest?.('#formulaPracticeDialog');
+    if ((wordPointerHeld !== null || (root.classList.contains('is-card-mode') && !inFormulaDialog)) && event.cancelable) event.preventDefault();
   }, { passive: false });
+  window.addEventListener('touchmove', event => {
+    const root = document.documentElement;
+    if (!root.classList.contains('is-card-mode') || !event.cancelable || event.touches.length > 1) return;
+    if (root.classList.contains('is-formula-mode') && event.target.closest?.('#formulaPracticeDialog')) return;
+    event.preventDefault();
+  }, { passive: false });
+  document.addEventListener('focusin', updateWordViewport);
+  document.addEventListener('focusout', () => requestAnimationFrame(updateWordViewport));
+  window.visualViewport?.addEventListener('resize', updateWordViewport);
+  window.visualViewport?.addEventListener('scroll', updateWordViewport);
   window.addEventListener('resize', () => {
+    updateWordViewport();
     if (wordMeasureFrame || !wordSession || byId('englishView').hidden) return;
     wordMeasureFrame = requestAnimationFrame(() => {
       wordMeasureFrame = 0;
