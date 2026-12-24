@@ -145,6 +145,7 @@
   let wordReview = readWordReview();
   let wordSession = null;
   let wordSwipe = null;
+  let wordAnimationId = 0;
   let formulaSession = null;
   let reportItem = null;
   let poolMode = 'topic';
@@ -189,9 +190,8 @@
   }
 
   function renderMathText(container, value) {
-    // Keep literal text intact. Only the bank's unambiguous fractional powers
-    // and their parenthesized coefficients need superscript and fraction layout.
-    const power = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)/gu;
+    // Render the bank's roots, logarithm bases and fractional powers as MathML.
+    const special = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
     const math = (tag, content) => {
       const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', tag);
       if (content !== undefined) element.textContent = content;
@@ -202,18 +202,85 @@
       result.append(math('mn', numerator), math('mn', denominator));
       return result;
     };
+    const subscript = '₀₁₂₃₄₅₆₇₈₉ₐₓᵦ';
+    const plainSubscript = '0123456789axβ';
+    const superscript = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻';
+    const plainSuperscript = '0123456789−';
+    const decode = (text, from, to) => Array.from(text, char => to[from.indexOf(char)] ?? char).join('');
+    const atom = text => math(/^\d+$/.test(text) ? 'mn' : /^\p{L}$/u.test(text) ? 'mi' : 'mo', text);
+    const mathRow = text => {
+      const row = math('mrow');
+      const tokens = text.match(/\d+|[\p{L}]|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+|[₀-₉ₐₓᵦ]+|[^\s]/gu) || [];
+      for (const token of tokens) {
+        const isSuper = Array.from(token).every(char => superscript.includes(char));
+        const isSub = Array.from(token).every(char => subscript.includes(char));
+        if ((isSuper || isSub) && row.lastChild) {
+          const base = row.lastChild;
+          const script = math(isSuper ? 'msup' : 'msub');
+          const decoded = isSuper ? decode(token, superscript, plainSuperscript) : decode(token, subscript, plainSubscript);
+          script.append(base, atom(decoded));
+          row.append(script);
+        } else row.append(atom(token));
+      }
+      return row;
+    };
     const parts = [];
     let offset = 0;
-    for (const match of value.matchAll(power)) {
+    let match;
+    while ((match = special.exec(value))) {
+      let end = special.lastIndex;
+      let node;
+      if (match[0] === '√') {
+        let radicand = '';
+        if (value[end] === '(') {
+          let depth = 1;
+          let cursor = end + 1;
+          while (cursor < value.length && depth) {
+            if (value[cursor] === '(') depth++;
+            if (value[cursor] === ')') depth--;
+            cursor++;
+          }
+          if (!depth) {
+            radicand = value.slice(end + 1, cursor - 1);
+            end = cursor;
+          }
+        } else {
+          const bare = value.slice(end).match(/^(?:\d+|\p{L})/u);
+          if (bare) {
+            radicand = bare[0];
+            end += radicand.length;
+          }
+        }
+        if (!radicand) continue;
+        node = math('msqrt');
+        node.append(mathRow(radicand));
+      } else if (match[0].startsWith('log')) {
+        const base = match[0].slice(3).split('⁄');
+        const decoded = base.map(part => decode(part, subscript, plainSubscript));
+        const baseNode = decoded.length === 2 ? math('mstyle') : atom(decoded[0]);
+        if (decoded.length === 2) {
+          baseNode.setAttribute('scriptlevel', '0');
+          baseNode.setAttribute('class', 'math-log-base');
+          baseNode.append(fraction(decoded[0], decoded[1]));
+        }
+        const log = math('mi', 'log');
+        log.setAttribute('mathvariant', 'normal');
+        node = math('msub');
+        node.append(log, baseNode);
+      } else {
+        node = math('mrow');
+        if (match[1]) node.append(fraction(match[1], match[2]), math('mo', '·'));
+        const exponent = math('msup');
+        exponent.append(math('mi', 'x'), fraction(match[3], match[4]));
+        node.append(exponent);
+      }
       parts.push(value.slice(offset, match.index));
       const formula = math('math');
-      formula.setAttribute('aria-label', match[0]);
-      if (match[1]) formula.append(fraction(match[1], match[2]), math('mo', '·'));
-      const superscript = math('msup');
-      superscript.append(math('mi', 'x'), fraction(match[3], match[4]));
-      formula.append(superscript);
+      formula.setAttribute('aria-label', value.slice(match.index, end));
+      formula.append(node);
       parts.push(formula);
-      offset = match.index + match[0].length;
+      offset = end;
+      special.lastIndex = end;
     }
     parts.push(value.slice(offset));
     container.replaceChildren(...parts);
@@ -294,6 +361,11 @@
 
   function showWordCard() {
     if (!wordSession) return;
+    wordAnimationId++;
+    byId('wordCardStage').querySelectorAll('.word-face-exit').forEach(node => node.remove());
+    byId('wordSwipeNotice').hidden = true;
+    byId('wordSwipeNotice').textContent = '';
+    byId('wordFace').classList.remove('is-entering');
     const finished = wordSession.index >= wordSession.cards.length;
     byId('wordSessionCard').hidden = finished;
     byId('wordResultCard').hidden = !finished;
@@ -335,7 +407,7 @@
     return value.normalize('NFKC').toLocaleLowerCase('en').trim().replace(/[’']/g, "'").replace(/[.!?,;:]+$/g, '').trim().replace(/\s+/g, ' ');
   }
 
-  function judgeWord(known) {
+  function judgeWord(known, focusNext = true) {
     if (!wordSession || wordSession.judged) return;
     const card = wordSession.cards[wordSession.index];
     wordSession.judged = true;
@@ -364,7 +436,40 @@
     byId('wordAnswerReveal').hidden = false;
     byId('wordAnswerReveal').textContent = `Правильное слово: ${card.word}`;
     byId('wordNextBtn').hidden = false;
-    byId('wordNextBtn').focus({ preventScroll: true });
+    if (focusNext) byId('wordNextBtn').focus({ preventScroll: true });
+  }
+
+  function advanceWordBySwipe(dx) {
+    if (!wordSession || wordSession.judged) return;
+    const face = byId('wordFace');
+    const card = wordSession.cards[wordSession.index];
+    const outgoing = face.cloneNode(true);
+    outgoing.removeAttribute('id');
+    outgoing.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    outgoing.querySelectorAll('[for]').forEach(node => node.removeAttribute('for'));
+    outgoing.classList.remove('is-dragging-left', 'is-dragging-right', 'is-entering');
+    outgoing.classList.add('word-face-exit');
+    outgoing.setAttribute('aria-hidden', 'true');
+    outgoing.inert = true;
+    outgoing.style.setProperty('--swipe-from', face.style.transform || `translateX(${dx}px)`);
+    outgoing.style.setProperty('--swipe-to', dx < 0 ? '-110%' : '110%');
+    outgoing.style.setProperty('--swipe-rotate', dx < 0 ? '-8deg' : '8deg');
+    outgoing.style.transform = '';
+    judgeWord(dx > 0, false);
+    wordSession.index++;
+    showWordCard();
+    if (wordSession.index >= wordSession.cards.length) return;
+    face.classList.add('is-entering');
+    byId('wordCardStage').append(outgoing);
+    const notice = byId('wordSwipeNotice');
+    notice.textContent = dx > 0 ? `Знаю · ${card.word}` : `На повторение · ${card.word} — ${card.ru}`;
+    notice.classList.toggle('is-wrong', dx < 0);
+    notice.hidden = false;
+    const animationId = wordAnimationId;
+    window.setTimeout(() => {
+      outgoing.remove();
+      if (animationId === wordAnimationId) face.classList.remove('is-entering');
+    }, 240);
   }
 
   function checkWordAnswer() {
@@ -544,6 +649,7 @@
       startedAt: Date.now(),
       questionStartedAt: 0,
       questionDeadline: 0,
+      questionPausedAt: null,
       responses: [],
       dailyPlanTaskId: options.dailyPlanTaskId || null
     };
@@ -552,6 +658,7 @@
 
   function presentActiveSession(restoreQuestion) {
     if (!active) return;
+    resumeQuestionClock();
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
     byId('appNav').hidden = true;
     byId('statsBtn').hidden = true;
@@ -580,6 +687,7 @@
       active.locked = false;
       active.questionStartedAt = Date.now();
       active.questionDeadline = Date.now() + (active.timed ? active.durationMs / active.deck.length : questionDuration);
+      active.questionPausedAt = null;
     }
     const finalQuestion = active.index === active.deck.length - 1;
 
@@ -682,8 +790,20 @@
 
   function saveActiveSession() {
     if (!active) return;
-    save(sessionKey, { ...active, deck: active.deck.map(item => item.id) });
+    save(sessionKey, { ...active, savedAt: Date.now(), deck: active.deck.map(item => item.id) });
     paintResumeSession();
+  }
+
+  function pauseQuestionClock() {
+    if (active && !active.locked && !active.questionPausedAt) active.questionPausedAt = Date.now();
+  }
+
+  function resumeQuestionClock() {
+    if (!active?.questionPausedAt) return;
+    const pausedFor = Math.max(0, Date.now() - active.questionPausedAt);
+    active.questionStartedAt += pausedFor;
+    active.questionDeadline += pausedFor;
+    active.questionPausedAt = null;
   }
 
   function resumeSavedSession() {
@@ -703,6 +823,9 @@
       correct: nonNegativeInt(saved.correct),
       originTab: ['home', 'practice', 'profile', 'reference'].includes(saved.originTab) ? saved.originTab : 'home'
     };
+    if (!active.locked && !active.questionPausedAt && Number.isFinite(saved.savedAt)) {
+      active.questionPausedAt = saved.savedAt;
+    }
     lastOriginTab = active.originTab;
     presentActiveSession(true);
   }
@@ -820,7 +943,7 @@
       }
     }
 
-    if (active.locked) return;
+    if (active.locked || active.questionPausedAt) return;
     const remaining = active.questionDeadline - now;
     const overtime = remaining <= 0;
     const seconds = overtime ? Math.floor(-remaining / 1000) : Math.ceil(remaining / 1000);
@@ -877,7 +1000,10 @@
   }
 
   function showTab(tab, moveFocus = false) {
-    if (active) saveActiveSession();
+    if (active) {
+      pauseQuestionClock();
+      saveActiveSession();
+    }
     active = null;
     wordSession = null;
     stopClock();
@@ -1109,7 +1235,9 @@
       favorite.setAttribute('aria-pressed', String(formulaFavorites.has(card.id)));
       favorite.addEventListener('click', () => toggleFormulaFavorite(card.id));
       heading.append(titleWrap, favorite);
-      article.append(heading, create('p', 'reference-formula math-copy', card.formula), create('p', 'reference-explanation', card.explanation));
+      const formula = create('p', 'reference-formula math-copy');
+      renderMathText(formula, card.formula);
+      article.append(heading, formula, create('p', 'reference-explanation', card.explanation));
       if (Array.isArray(card.steps) && card.steps.length) {
         const algorithm = create('section', 'reference-algorithm');
         algorithm.append(create('h4', '', 'Как решать'));
@@ -1811,6 +1939,8 @@
   byId('wordResultHomeBtn').addEventListener('click', closeWordTrainer);
   byId('wordFace').addEventListener('pointerdown', event => {
     if (!wordSession || wordSession.judged || event.target.closest('button, input, label')) return;
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    byId('wordFace').classList.remove('is-entering');
     wordSwipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
     try { byId('wordFace').setPointerCapture(event.pointerId); } catch { /* The browser may already have released this pointer. */ }
   });
@@ -1821,7 +1951,7 @@
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
       byId('wordFace').classList.toggle('is-dragging-left', dx < 0);
       byId('wordFace').classList.toggle('is-dragging-right', dx > 0);
-      byId('wordFace').style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px) rotate(${Math.max(-5, Math.min(5, dx / 20))}deg)`;
+      byId('wordFace').style.transform = `translateX(${dx}px) rotate(${Math.max(-8, Math.min(8, dx / 20))}deg)`;
     }
   });
   byId('wordFace').addEventListener('pointerup', event => {
@@ -1831,14 +1961,7 @@
     wordSwipe = null;
     const face = byId('wordFace');
     if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      face.style.transition = 'transform 180ms ease';
-      face.style.transform = `translateX(${dx < 0 ? '-110%' : '110%'}) rotate(${dx < 0 ? '-8deg' : '8deg'})`;
-      judgeWord(dx > 0);
-      window.setTimeout(() => {
-        face.style.transform = '';
-        face.classList.remove('is-dragging-left', 'is-dragging-right');
-        window.setTimeout(() => { face.style.transition = ''; }, 200);
-      }, 180);
+      advanceWordBySwipe(dx);
     } else {
       face.style.transform = '';
       face.classList.remove('is-dragging-left', 'is-dragging-right');
@@ -1899,10 +2022,21 @@
     byId('examReviewToggle').textContent = expand ? 'Свернуть все' : 'Раскрыть все';
   });
   document.addEventListener('visibilitychange', () => {
-    updateClocks();
-    if (document.visibilityState === 'hidden') saveActiveSession();
+    if (document.visibilityState === 'hidden') {
+      pauseQuestionClock();
+      saveActiveSession();
+    } else {
+      resumeQuestionClock();
+      updateClocks();
+    }
   });
-  window.addEventListener('pagehide', saveActiveSession);
+  window.addEventListener('pagehide', () => {
+    pauseQuestionClock();
+    saveActiveSession();
+  });
+  window.addEventListener('pageshow', () => {
+    if (document.visibilityState !== 'hidden') resumeQuestionClock();
+  });
 
   for (const module of modules) {
     for (const group of module.groups) {

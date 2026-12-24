@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=30">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="manifest" href="manifest.json?v=31">
+  <link rel="stylesheet" href="style.css?v=31">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=30"></script>
-  <script defer src="vocabulary.js?v=30"></script>
-  <script defer src="app.js?v=30"></script>
+  <script defer src="questions.js?v=31"></script>
+  <script defer src="vocabulary.js?v=31"></script>
+  <script defer src="app.js?v=31"></script>
 </head>
 <body>
   <div class="shell">
@@ -333,6 +333,7 @@
             <span id="wordDeckLabel"></span><strong id="wordQuestionCount"></strong>
           </div>
           <div class="word-progress-track" id="wordProgressTrack" role="progressbar" aria-label="Прогресс тренировки слов" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span id="wordProgressBar"></span></div>
+          <div class="word-card-stage" id="wordCardStage">
           <div class="word-face" id="wordFace" aria-label="Карточка английского слова">
             <span class="word-swipe-stamp word-swipe-again" aria-hidden="true">ПОВТОРИТЬ ↶</span>
             <span class="word-swipe-stamp word-swipe-known" aria-hidden="true">ЗНАЮ →</span>
@@ -344,6 +345,8 @@
             <button type="button" class="primary-button word-check-button" id="wordCheckBtn">Проверить <span aria-hidden="true">→</span></button>
             <p class="word-swipe-hint">Не знаешь? Смахни карточку влево или нажми «Не знаю».</p>
           </div>
+          </div>
+          <p id="wordSwipeNotice" class="word-swipe-notice" role="status" aria-live="polite" hidden></p>
           <p id="wordFeedback" class="word-feedback" role="status" aria-live="polite" hidden></p>
           <p id="wordAnswerReveal" class="word-answer-reveal" hidden></p>
           <div class="word-self-actions" id="wordSelfActions">
