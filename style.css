@@ -1033,7 +1033,6 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .word-view-heading { margin: 20px 2px 15px; }
 .word-view-heading .eyebrow { color: #a8edc5; }
 .word-view-heading h1 { margin-top: 4px; font-size: clamp(28px, 7vw, 40px); font-weight: 780; letter-spacing: -.055em; line-height: 1.08; }
-.word-view-heading > p:last-child { margin-top: 7px; color: var(--muted); font-size: 14px; }
 .word-session-card, .word-result-card { padding: clamp(17px, 4.5vw, 26px); border: 1px solid #2c2c34; border-radius: 22px; background: linear-gradient(155deg, #18181d, #121316 75%); box-shadow: 0 18px 48px #00000024; }
 .word-session-progress { display: flex; justify-content: space-between; gap: 12px; color: #b8b8c2; font-size: 12px; font-weight: 710; letter-spacing: .04em; }
 .word-session-progress strong { color: #f5f5f7; font-size: 13px; letter-spacing: 0; }

@@ -357,9 +357,6 @@
 
     const technical = deck === 'technical';
     byId('englishTitle').textContent = technical ? 'Технический английский' : 'Обычные английские слова';
-    byId('wordDeckDescription').textContent = technical
-      ? 'Слова и команды, которые часто встречаются в математических заданиях CSCA.'
-      : 'Частые слова и связки, которые помогают читать английские условия.';
     byId('wordDeckLabel').textContent = technical ? 'ТЕХНИЧЕСКИЙ АНГЛИЙСКИЙ' : 'ОБЩИЕ СЛОВА';
     showWordCard();
     sizeWordCardStage();
