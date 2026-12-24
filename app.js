@@ -409,6 +409,7 @@
 
   function judgeWord(known, focusNext = true) {
     if (!wordSession || wordSession.judged) return;
+    byId('wordSwipeNotice').hidden = true;
     const card = wordSession.cards[wordSession.index];
     wordSession.judged = true;
     if (!wordStats[wordSession.deck]) wordStats[wordSession.deck] = { seen: 0, correct: 0 };
@@ -673,7 +674,7 @@
     byId('modeLabel').textContent = active.label;
     showQuestion(restoreQuestion);
     saveActiveSession();
-    clockInterval = setInterval(updateClocks, 250);
+    if (active) clockInterval = setInterval(updateClocks, 250);
   }
 
   function focusAtTop(element) {
