@@ -146,6 +146,13 @@
   let wordSession = null;
   let wordSwipe = null;
   let wordAnimationId = 0;
+  let wordTransitionTimer = null;
+  let wordTransitioning = false;
+  let wordPointerHeld = null;
+  let wordDragFrame = 0;
+  let wordDragOffset = 0;
+  let wordStageWidth = 0;
+  let wordMeasureFrame = 0;
   let formulaSession = null;
   let reportItem = null;
   let poolMode = 'topic';
@@ -355,6 +362,7 @@
       : 'Частые слова и связки, которые помогают читать английские условия.';
     byId('wordDeckLabel').textContent = technical ? 'ТЕХНИЧЕСКИЙ АНГЛИЙСКИЙ' : 'ОБЩИЕ СЛОВА';
     showWordCard();
+    sizeWordCardStage();
     window.scrollTo(0, 0);
     byId('englishTitle').focus({ preventScroll: true });
   }
@@ -362,10 +370,13 @@
   function showWordCard() {
     if (!wordSession) return;
     wordAnimationId++;
+    clearTimeout(wordTransitionTimer);
+    wordTransitionTimer = null;
+    wordTransitioning = false;
     byId('wordCardStage').querySelectorAll('.word-face-exit').forEach(node => node.remove());
     byId('wordSwipeNotice').hidden = true;
     byId('wordSwipeNotice').textContent = '';
-    byId('wordFace').classList.remove('is-entering');
+    byId('wordFace').classList.remove('is-entering', 'is-dragging', 'is-returning');
     const finished = wordSession.index >= wordSession.cards.length;
     byId('wordSessionCard').hidden = finished;
     byId('wordResultCard').hidden = !finished;
@@ -399,8 +410,40 @@
     byId('wordAnswerReveal').hidden = true;
     byId('wordAnswerReveal').textContent = '';
     byId('wordFace').style.transform = '';
-    byId('wordFace').classList.remove('is-dragging-left', 'is-dragging-right');
     wordSession.judged = false;
+  }
+
+  function cloneWordFace() {
+    const clone = byId('wordFace').cloneNode(true);
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    clone.querySelectorAll('[for]').forEach(node => node.removeAttribute('for'));
+    clone.classList.remove('is-entering', 'is-dragging', 'is-returning');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.inert = true;
+    return clone;
+  }
+
+  function sizeWordCardStage() {
+    if (!wordSession || byId('englishView').hidden || wordSession.index >= wordSession.cards.length) return;
+    const stage = byId('wordCardStage');
+    const width = stage.getBoundingClientRect().width;
+    if (!width) return;
+    wordStageWidth = width;
+    const meter = cloneWordFace();
+    meter.classList.add('word-measure');
+    meter.style.transform = '';
+    meter.querySelector('input').disabled = false;
+    meter.querySelector('.word-check-button').hidden = false;
+    stage.append(meter);
+    let height = 0;
+    for (const card of wordSession.cards) {
+      meter.querySelector('h2').textContent = card.ru;
+      meter.querySelector('.word-example').textContent = card.example;
+      height = Math.max(height, meter.getBoundingClientRect().height);
+    }
+    meter.remove();
+    stage.style.setProperty('--word-card-height', `${Math.ceil(height)}px`);
   }
 
   function normaliseWordAnswer(value) {
@@ -408,7 +451,7 @@
   }
 
   function judgeWord(known, focusNext = true) {
-    if (!wordSession || wordSession.judged) return;
+    if (!wordSession || wordSession.judged || wordTransitioning) return;
     byId('wordSwipeNotice').hidden = true;
     const card = wordSession.cards[wordSession.index];
     wordSession.judged = true;
@@ -440,37 +483,64 @@
     if (focusNext) byId('wordNextBtn').focus({ preventScroll: true });
   }
 
-  function advanceWordBySwipe(dx) {
-    if (!wordSession || wordSession.judged) return;
+  function advanceWordCard(dx = 0) {
+    if (!wordSession || wordTransitioning || (!dx && !wordSession.judged) || (dx && wordSession.judged)) return;
     const face = byId('wordFace');
     const card = wordSession.cards[wordSession.index];
-    const outgoing = face.cloneNode(true);
-    outgoing.removeAttribute('id');
-    outgoing.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-    outgoing.querySelectorAll('[for]').forEach(node => node.removeAttribute('for'));
-    outgoing.classList.remove('is-dragging-left', 'is-dragging-right', 'is-entering');
+    const outgoing = cloneWordFace();
     outgoing.classList.add('word-face-exit');
-    outgoing.setAttribute('aria-hidden', 'true');
-    outgoing.inert = true;
-    outgoing.style.setProperty('--swipe-from', face.style.transform || `translateX(${dx}px)`);
-    outgoing.style.setProperty('--swipe-to', dx < 0 ? '-110%' : '110%');
-    outgoing.style.setProperty('--swipe-rotate', dx < 0 ? '-8deg' : '8deg');
+    if (dx) {
+      outgoing.style.setProperty('--swipe-from', face.style.transform || `translateX(${dx}px)`);
+      outgoing.style.setProperty('--swipe-to', dx < 0 ? '-110%' : '110%');
+      outgoing.style.setProperty('--swipe-rotate', dx < 0 ? '-5deg' : '5deg');
+      judgeWord(dx > 0, false);
+    } else outgoing.classList.add('is-fading');
     outgoing.style.transform = '';
-    judgeWord(dx > 0, false);
     wordSession.index++;
     showWordCard();
     if (wordSession.index >= wordSession.cards.length) return;
+    wordTransitioning = true;
     face.classList.add('is-entering');
     byId('wordCardStage').append(outgoing);
-    const notice = byId('wordSwipeNotice');
-    notice.textContent = dx > 0 ? `Знаю · ${card.word}` : `На повторение · ${card.word} — ${card.ru}`;
-    notice.classList.toggle('is-wrong', dx < 0);
-    notice.hidden = false;
+    if (dx) {
+      const notice = byId('wordSwipeNotice');
+      notice.textContent = dx > 0 ? `Изучено · ${card.word}` : `На повторение · ${card.word}`;
+      notice.classList.toggle('is-wrong', dx < 0);
+      notice.hidden = false;
+    }
     const animationId = wordAnimationId;
-    window.setTimeout(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    wordTransitionTimer = window.setTimeout(() => {
       outgoing.remove();
-      if (animationId === wordAnimationId) face.classList.remove('is-entering');
-    }, 240);
+      if (animationId === wordAnimationId) {
+        face.classList.remove('is-entering');
+        wordTransitioning = false;
+        wordTransitionTimer = null;
+      }
+    }, reducedMotion ? 0 : 370);
+  }
+
+  function returnWordFace() {
+    const face = byId('wordFace');
+    face.classList.remove('is-dragging');
+    if (!face.style.transform) return;
+    face.classList.add('is-returning');
+    face.style.transform = '';
+    wordTransitioning = true;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    wordTransitionTimer = window.setTimeout(() => {
+      face.classList.remove('is-returning');
+      wordTransitioning = false;
+      wordTransitionTimer = null;
+    }, reducedMotion ? 0 : 190);
+  }
+
+  function cancelWordPointer() {
+    if (wordDragFrame) cancelAnimationFrame(wordDragFrame);
+    wordDragFrame = 0;
+    if (wordSwipe) returnWordFace();
+    wordSwipe = null;
+    wordPointerHeld = null;
   }
 
   function checkWordAnswer() {
@@ -1924,9 +1994,7 @@
   byId('wordUnknownBtn').addEventListener('click', () => judgeWord(false));
   byId('wordKnowBtn').addEventListener('click', () => judgeWord(true));
   byId('wordNextBtn').addEventListener('click', () => {
-    if (!wordSession) return;
-    wordSession.index++;
-    showWordCard();
+    advanceWordCard();
   });
   byId('wordResultReviewBtn').addEventListener('click', () => {
     if (!wordSession) return;
@@ -1939,39 +2007,61 @@
   });
   byId('wordResultHomeBtn').addEventListener('click', closeWordTrainer);
   byId('wordFace').addEventListener('pointerdown', event => {
-    if (!wordSession || wordSession.judged || event.target.closest('button, input, label')) return;
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    byId('wordFace').classList.remove('is-entering');
-    wordSwipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (!wordSession || wordSession.judged || wordTransitioning || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    wordPointerHeld = event.pointerId;
+    if (event.target.closest('button, input, label, a, textarea')) return;
+    wordSwipe = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null };
     try { byId('wordFace').setPointerCapture(event.pointerId); } catch { /* The browser may already have released this pointer. */ }
   });
   byId('wordFace').addEventListener('pointermove', event => {
     if (!wordSwipe || wordSwipe.id !== event.pointerId) return;
     const dx = event.clientX - wordSwipe.x;
     const dy = event.clientY - wordSwipe.y;
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
-      byId('wordFace').classList.toggle('is-dragging-left', dx < 0);
-      byId('wordFace').classList.toggle('is-dragging-right', dx > 0);
-      byId('wordFace').style.transform = `translateX(${dx}px) rotate(${Math.max(-8, Math.min(8, dx / 20))}deg)`;
+    if (!wordSwipe.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 12) {
+      wordSwipe.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
     }
+    if (wordSwipe.axis !== 'x') return;
+    if (event.cancelable) event.preventDefault();
+    wordDragOffset = dx;
+    if (!wordDragFrame) wordDragFrame = requestAnimationFrame(() => {
+      wordDragFrame = 0;
+      if (!wordSwipe || wordSwipe.axis !== 'x') return;
+      const face = byId('wordFace');
+      face.classList.add('is-dragging');
+      face.style.transform = `translateX(${wordDragOffset}px) rotate(${Math.max(-5, Math.min(5, wordDragOffset / 30))}deg)`;
+    });
   });
   byId('wordFace').addEventListener('pointerup', event => {
     if (!wordSwipe || wordSwipe.id !== event.pointerId) return;
     const dx = event.clientX - wordSwipe.x;
     const dy = event.clientY - wordSwipe.y;
+    const axis = wordSwipe.axis;
+    if (wordDragFrame) cancelAnimationFrame(wordDragFrame);
+    wordDragFrame = 0;
     wordSwipe = null;
-    const face = byId('wordFace');
-    if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      advanceWordBySwipe(dx);
-    } else {
-      face.style.transform = '';
-      face.classList.remove('is-dragging-left', 'is-dragging-right');
-    }
+    if (axis === 'x' && Math.abs(dx) >= Math.min(80, wordStageWidth * .22) && Math.abs(dx) > Math.abs(dy) * 1.2) advanceWordCard(dx);
+    else returnWordFace();
   });
-  byId('wordFace').addEventListener('pointercancel', () => {
-    wordSwipe = null;
-    byId('wordFace').style.transform = '';
-    byId('wordFace').classList.remove('is-dragging-left', 'is-dragging-right');
+  byId('wordFace').addEventListener('pointercancel', cancelWordPointer);
+  byId('wordFace').addEventListener('lostpointercapture', event => {
+    if (wordSwipe?.id === event.pointerId) cancelWordPointer();
+  });
+  window.addEventListener('pointerup', event => {
+    if (wordPointerHeld === event.pointerId) cancelWordPointer();
+  });
+  window.addEventListener('pointercancel', event => {
+    if (wordPointerHeld === event.pointerId) cancelWordPointer();
+  });
+  window.addEventListener('blur', cancelWordPointer);
+  window.addEventListener('wheel', event => {
+    if (wordPointerHeld !== null && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  window.addEventListener('resize', () => {
+    if (wordMeasureFrame || !wordSession || byId('englishView').hidden) return;
+    wordMeasureFrame = requestAnimationFrame(() => {
+      wordMeasureFrame = 0;
+      if (Math.abs(byId('wordCardStage').getBoundingClientRect().width - wordStageWidth) > 1) sizeWordCardStage();
+    });
   });
   for (const button of document.querySelectorAll('.nav-item')) {
     button.addEventListener('click', () => showTab(button.dataset.tab, true));

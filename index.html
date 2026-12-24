@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=32">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="manifest" href="manifest.json?v=33">
+  <link rel="stylesheet" href="style.css?v=33">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=32"></script>
-  <script defer src="vocabulary.js?v=32"></script>
-  <script defer src="app.js?v=32"></script>
+  <script defer src="questions.js?v=33"></script>
+  <script defer src="vocabulary.js?v=33"></script>
+  <script defer src="app.js?v=33"></script>
 </head>
 <body>
   <div class="shell">
@@ -334,19 +334,19 @@
           </div>
           <div class="word-progress-track" id="wordProgressTrack" role="progressbar" aria-label="Прогресс тренировки слов" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span id="wordProgressBar"></span></div>
           <div class="word-card-stage" id="wordCardStage">
-          <div class="word-face" id="wordFace" aria-label="Карточка английского слова">
-            <span class="word-swipe-stamp word-swipe-again" aria-hidden="true">ПОВТОРИТЬ ↶</span>
-            <span class="word-swipe-stamp word-swipe-known" aria-hidden="true">ЗНАЮ →</span>
-            <span class="word-prompt-label">Переведи на английский</span>
-            <h2 id="wordRussianPrompt"></h2>
-            <p class="word-example" id="wordExample"></p>
-            <label class="word-input-label" for="wordAnswerInput">Твоё слово</label>
-            <input id="wordAnswerInput" class="word-answer-input" type="text" inputmode="text" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Напиши по-английски">
-            <button type="button" class="primary-button word-check-button" id="wordCheckBtn">Проверить <span aria-hidden="true">→</span></button>
-            <p class="word-swipe-hint">Не знаешь? Смахни карточку влево или нажми «Не знаю».</p>
+            <div class="word-face" id="wordFace" aria-label="Карточка английского слова">
+              <span class="word-prompt-label">Переведи на английский</span>
+              <h2 id="wordRussianPrompt"></h2>
+              <p class="word-example" id="wordExample"></p>
+              <label class="word-input-label" for="wordAnswerInput">Твоё слово</label>
+              <input id="wordAnswerInput" class="word-answer-input" type="text" inputmode="text" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Напиши по-английски">
+              <button type="button" class="primary-button word-check-button" id="wordCheckBtn">Проверить <span aria-hidden="true">→</span></button>
+            </div>
           </div>
+          <div class="word-status-slot">
+            <p id="wordSwipeNotice" class="word-swipe-notice" role="status" aria-live="polite" hidden></p>
           </div>
-          <p id="wordSwipeNotice" class="word-swipe-notice" role="status" aria-live="polite" hidden></p>
+          <p class="word-swipe-hint">Влево — отложить, вправо — если помнишь слово.</p>
           <p id="wordFeedback" class="word-feedback" role="status" aria-live="polite" hidden></p>
           <p id="wordAnswerReveal" class="word-answer-reveal" hidden></p>
           <div class="word-self-actions" id="wordSelfActions">

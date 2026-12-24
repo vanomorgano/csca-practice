@@ -632,7 +632,7 @@ dialog::backdrop { background: #090812bc; }
   .question-clock > span, .exam-clock > span { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 
 .mode-custom { border-color: #494154; background: #211d28; }
@@ -1039,19 +1039,20 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .word-session-progress strong { color: #f5f5f7; font-size: 13px; letter-spacing: 0; }
 .word-progress-track { height: 7px; margin-top: 12px; overflow: hidden; border-radius: 999px; background: #282832; }
 .word-progress-track > span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #31bd82, #68dda6); transition: width 180ms ease; }
-.word-card-stage { position: relative; margin-top: 22px; overflow: clip; border-radius: 20px; }
-.word-face { position: relative; padding: clamp(18px, 5vw, 26px); overflow: hidden; border: 1px solid #30313a; border-radius: 20px; background: #1d1d23; touch-action: pan-y; transition: transform 160ms ease; }
-.word-face.is-dragging-left, .word-face.is-dragging-right { transition: none; }
-.word-face.is-entering { animation: word-card-enter 220ms cubic-bezier(.2,.7,.25,1) both; }
-.word-face-exit { position: absolute; z-index: 2; inset: 0 0 auto; pointer-events: none; animation: word-card-exit 200ms cubic-bezier(.25,.65,.3,1) both; }
-@keyframes word-card-enter { from { opacity: .35; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes word-card-exit { from { transform: var(--swipe-from); } to { opacity: .25; transform: translateX(var(--swipe-to)) rotate(var(--swipe-rotate)); } }
-.word-swipe-notice { margin-top: 10px; padding: 8px 11px; border-radius: 10px; color: #b6dcca; background: #192a23; font-size: 13px; }
+.word-card-stage { position: relative; margin-top: 22px; overflow: hidden; border-radius: 20px; background: #1d1d23; overscroll-behavior: contain; }
+.word-face { position: relative; min-height: var(--word-card-height, 0px); padding: clamp(18px, 5vw, 26px); overflow: hidden; border: 1px solid #30313a; border-radius: 20px; background: #1d1d23; touch-action: none; -webkit-user-select: none; user-select: none; }
+.word-face input { -webkit-user-select: text; user-select: text; }
+.word-face.is-returning { transition: transform 180ms ease-out; }
+.word-face.is-entering { animation: word-card-enter 260ms ease-out 90ms both; }
+.word-face-exit { position: absolute; z-index: 2; inset: 0 0 auto; pointer-events: none; animation: word-card-exit 230ms cubic-bezier(.22,.7,.25,1) both; }
+.word-face-exit.is-fading { animation-name: word-card-fade; }
+.word-face.word-measure { position: absolute; inset: 0 0 auto; min-height: 0; visibility: hidden; pointer-events: none; transition: none; }
+@keyframes word-card-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes word-card-exit { from { transform: var(--swipe-from); } to { transform: translateX(var(--swipe-to)) rotate(var(--swipe-rotate)); } }
+@keyframes word-card-fade { from { opacity: 1; } to { opacity: 0; } }
+.word-status-slot { height: 56px; display: flex; align-items: center; }
+.word-swipe-notice { padding: 6px 10px; border-radius: 10px; color: #b6dcca; background: #192a23; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .word-swipe-notice.is-wrong { color: #ffc2c8; background: #301f26; }
-.word-swipe-stamp { position: absolute; top: 16px; padding: 5px 9px; border: 1px solid currentColor; border-radius: 8px; opacity: 0; font-size: 10px; font-weight: 820; letter-spacing: .06em; transition: opacity 100ms ease; }
-.word-swipe-again { left: 14px; color: #ffabb4; background: #301c24; transform: rotate(-7deg); }
-.word-swipe-known { right: 14px; color: #a7efc5; background: #193322; transform: rotate(7deg); }
-.word-face.is-dragging-left .word-swipe-again, .word-face.is-dragging-right .word-swipe-known { opacity: 1; }
 .word-prompt-label { color: #9c9ca8; font-size: 12px; font-weight: 680; }
 .word-face h2 { margin-top: 5px; font-size: clamp(24px, 6vw, 34px); letter-spacing: -.035em; line-height: 1.2; }
 .word-example { margin-top: 12px; padding: 12px 13px; border-left: 3px solid #3c9870; border-radius: 0 12px 12px 0; color: #d3d4d8; background: #17191c; font-size: 14px; line-height: 1.5; }
@@ -1060,7 +1061,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .word-answer-input:focus { border-color: #6bca99; box-shadow: 0 0 0 3px #40c88824; }
 .word-answer-input:disabled { opacity: .8; }
 .word-check-button { margin-top: 11px; color: #092719; background: #9ce8bd; }
-.word-swipe-hint { margin-top: 12px; color: #878792; font-size: 11px; text-align: center; }
+.word-swipe-hint { color: #a1a1aa; font-size: 12px; text-align: center; }
 .word-self-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 13px; }
 .word-unknown-button, .word-know-button { min-height: 46px; padding: 9px 11px; border: 1px solid #49313a; border-radius: 13px; color: #ffb1b8; background: #24181e; font-size: 13px; font-weight: 720; }
 .word-know-button { border-color: #28573f; color: #a8edc5; background: #14251c; }
