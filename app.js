@@ -20,6 +20,7 @@
   const dailyPlanKey = 'cscaDailyPlan';
   const dailyStatsKey = 'cscaDailyStats';
   const sessionKey = 'cscaActiveSession';
+  const sessionsByModeKey = 'cscaSessionsByMode';
   const questionNotesKey = 'cscaQuestionNotes';
   const questionReportsKey = 'cscaQuestionReports';
   const wordBank = Array.isArray(window.CSCAWords) ? window.CSCAWords : [];
@@ -715,8 +716,32 @@
     start(pool, 'Своя тренировка · ' + poolName + ' · ' + level.label, durationMinutes > 0, 'home', { count, durationMinutes });
   }
 
+  let manualPaused = false;
+
+  function practiceSessionKey(list, label, timed, options) {
+    // Review pools can change after each answer. Their identity stays stable.
+    if (options.dailyPlanTaskId) return JSON.stringify(['daily', localDay(), options.dailyPlanTaskId]);
+    if (['Работа над ошибками', 'Умное повторение', 'Отложенные задания', 'Избранные задания'].includes(label)) {
+      return JSON.stringify(['review', label]);
+    }
+    // Stable across shuffled decks and page reloads.
+    let hash = 2166136261;
+    for (const id of list.map(item => item.id).sort()) {
+      for (const char of id + '|') hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+    }
+    return JSON.stringify([label, Boolean(timed), options.count ?? null, options.durationMinutes ?? null,
+      Boolean(options.balancedModules), options.dailyPlanTaskId ?? null, list.length, hash]);
+  }
+
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
     if (!list.length) return;
+    const modeKey = practiceSessionKey(list, label, timed, options);
+    const saved = readSavedSession(load(sessionsByModeKey)?.[modeKey] || null) || readSavedSession();
+    if (saved && (saved.modeKey === modeKey || (!saved.modeKey && options.dailyPlanTaskId && saved.dailyPlanTaskId === options.dailyPlanTaskId))) {
+      save(sessionKey, { ...saved, deck: saved.deck.map(item => typeof item === 'string' ? item : item.id) });
+      resumeSavedSession();
+      return;
+    }
     unlockCardScroll('word');
     wordSession = null;
     stopClock();
@@ -731,6 +756,7 @@
     lastOriginTab = originTab;
     active = {
       deck,
+      modeKey,
       label,
       timed: hasTimer,
       examMode: Boolean(options.balancedModules),
@@ -747,13 +773,18 @@
       questionDeadline: 0,
       questionPausedAt: null,
       responses: [],
-      dailyPlanTaskId: options.dailyPlanTaskId || null
+      dailyPlanTaskId: options.dailyPlanTaskId || null,
+      dailyPlanDate: options.dailyPlanTaskId ? localDay() : null
     };
     presentActiveSession(false);
   }
 
   function presentActiveSession(restoreQuestion) {
     if (!active) return;
+    manualPaused = false;
+    byId('pausePanel').hidden = true;
+    byId('pauseBtn').textContent = 'Ⅱ Пауза';
+    byId('pauseBtn').hidden = false;
     resumeQuestionClock();
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
     byId('appNav').hidden = true;
@@ -806,7 +837,13 @@
     byId('skipBtn').hidden = false;
     byId('nextLabel').textContent = finalQuestion ? 'Посмотреть результат' : 'Следующий вопрос';
 
-    choiceButtons = shuffle(item.options).map((value, index) => {
+    active.choiceOrders ||= {};
+    const previousOrder = active.choiceOrders[item.id];
+    const validOrder = Array.isArray(previousOrder) && previousOrder.length === item.options.length &&
+      new Set(previousOrder).size === item.options.length && previousOrder.every(value => item.options.includes(value));
+    const order = validOrder ? previousOrder : shuffle(item.options);
+    active.choiceOrders[item.id] = order;
+    choiceButtons = order.map((value, index) => {
       const button = create('button', 'choice');
       const choice = create('span', 'choice-value');
       renderMathText(choice, value);
@@ -844,7 +881,7 @@
     byId('skipBtn').hidden = true;
     byId('nextBtn').hidden = false;
     for (const button of choiceButtons) {
-      const value = button.querySelector('.choice-value').textContent;
+      const value = button.dataset.answer;
       button.disabled = true;
       if (active.examMode) {
         if (value === response.selected) {
@@ -866,40 +903,95 @@
     }
   }
 
-  function readSavedSession() {
-    const saved = load(sessionKey);
+  function readSavedSession(saved = load(sessionKey)) {
     if (!saved || !Array.isArray(saved.deck) || !saved.deck.length) return null;
     const deck = saved.deck.map(id => typeof id === 'string' ? questionById.get(id) : null);
     if (deck.some(item => !item) || !Number.isSafeInteger(saved.index) || saved.index < 0 || saved.index >= deck.length) return null;
     return { ...saved, deck };
   }
 
+  function savedPracticeSessions() {
+    const stored = load(sessionsByModeKey) || {};
+    const sessions = Object.values(stored).map(value => readSavedSession(value)).filter(Boolean);
+    const latest = readSavedSession();
+    if (latest && !sessions.some(session => latest.modeKey ? session.modeKey === latest.modeKey : session.startedAt === latest.startedAt)) sessions.push(latest);
+    return sessions.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  }
+
+  function openSavedPractice(session) {
+    save(sessionKey, { ...session, deck: session.deck.map(item => item.id) });
+    resumeSavedSession();
+  }
+
+  function discardSavedPractice(session) {
+    if (!session) return;
+    if (session.modeKey) {
+      const sessions = load(sessionsByModeKey) || {};
+      delete sessions[session.modeKey];
+      save(sessionsByModeKey, sessions);
+    }
+    const latest = readSavedSession();
+    if (latest && (session.modeKey ? latest.modeKey === session.modeKey : latest.startedAt === session.startedAt)) save(sessionKey, null);
+    paintResumeSession();
+  }
+
   function paintResumeSession() {
     const card = byId('resumeSessionCard');
     if (!card) return;
-    const saved = active ? null : readSavedSession();
-    card.hidden = !saved;
-    if (!saved) return;
+    const sessions = active ? [] : savedPracticeSessions();
+    card.hidden = sessions.length === 0;
+    if (!sessions.length) return;
+    const saved = sessions[0];
     const answered = nonNegativeInt(saved.answered) + nonNegativeInt(saved.skipped);
     byId('resumeSessionDescription').textContent = saved.label + ' · вопрос ' + (saved.index + 1) + ' из ' + saved.deck.length + (answered ? ' · уже пройдено ' + answered : ' · можно начать сейчас');
+    byId('resumeSessionBtn').onclick = () => openSavedPractice(saved);
+    byId('discardSessionBtn').onclick = () => {
+      if (window.confirm('Удалить сохранение этой тренировки?')) discardSavedPractice(saved);
+    };
+    byId('otherSessions').replaceChildren(...sessions.slice(1).map(session => {
+      const row = create('div', 'other-session-row');
+      row.append(create('span', '', session.label + ' · вопрос ' + (session.index + 1) + ' из ' + session.deck.length));
+      const resume = create('button', 'quiet-button', 'Продолжить');
+      resume.type = 'button';
+      resume.addEventListener('click', () => openSavedPractice(session));
+      const discard = create('button', 'text-button', 'Удалить');
+      discard.type = 'button';
+      discard.addEventListener('click', () => {
+        if (window.confirm('Удалить сохранение этой тренировки?')) discardSavedPractice(session);
+      });
+      row.append(resume, discard);
+      return row;
+    }));
+    byId('otherSessions').hidden = sessions.length < 2;
   }
 
   function saveActiveSession() {
     if (!active) return;
-    save(sessionKey, { ...active, savedAt: Date.now(), deck: active.deck.map(item => item.id) });
+    const snapshot = { ...active, savedAt: Date.now(), deck: active.deck.map(item => item.id) };
+    save(sessionKey, snapshot);
+    if (active.modeKey) {
+      const sessions = load(sessionsByModeKey) || {};
+      sessions[active.modeKey] = snapshot;
+      save(sessionsByModeKey, sessions);
+    }
     paintResumeSession();
   }
 
-  function pauseQuestionClock() {
-    if (active && !active.locked && !active.questionPausedAt) active.questionPausedAt = Date.now();
+  function pauseQuestionClock(explicit = false) {
+    if (active?.examMode && !explicit) return;
+    if (active && explicit) active.explicitPause = true;
+    if (active && !active.questionPausedAt) active.questionPausedAt = Date.now();
   }
 
   function resumeQuestionClock() {
     if (!active?.questionPausedAt) return;
     const pausedFor = Math.max(0, Date.now() - active.questionPausedAt);
-    active.questionStartedAt += pausedFor;
-    active.questionDeadline += pausedFor;
+    if (active.questionStartedAt) active.questionStartedAt += pausedFor;
+    if (active.questionDeadline) active.questionDeadline += pausedFor;
+    if (active.examDeadline !== null) active.examDeadline += pausedFor;
     active.questionPausedAt = null;
+    active.explicitPause = false;
+    active.pausedMs = (active.pausedMs || 0) + pausedFor;
   }
 
   function resumeSavedSession() {
@@ -919,7 +1011,11 @@
       correct: nonNegativeInt(saved.correct),
       originTab: ['home', 'practice', 'profile', 'reference'].includes(saved.originTab) ? saved.originTab : 'home'
     };
-    if (!active.locked && !active.questionPausedAt && Number.isFinite(saved.savedAt)) {
+    if (active.examMode && active.questionPausedAt && !active.explicitPause) {
+      // Older versions paused automatically on exit. Keep the original exam deadline.
+      active.questionPausedAt = null;
+    }
+    if (!active.examMode && !active.locked && !active.questionPausedAt && Number.isFinite(saved.savedAt)) {
       active.questionPausedAt = saved.savedAt;
     }
     lastOriginTab = active.originTab;
@@ -993,7 +1089,11 @@
       feedback.append(' Подробное решение ниже.');
     }
     byId('nextBtn').hidden = false;
-    if (active.answered + active.skipped === active.deck.length) active.examDeadline = null;
+    if (active.answered + active.skipped === active.deck.length) {
+      active.completedAt = Date.now();
+      active.completedPausedMs = active.pausedMs || 0;
+      active.examDeadline = null;
+    }
     paintProgress();
     saveActiveSession();
   }
@@ -1028,7 +1128,7 @@
   }
 
   function updateClocks() {
-    if (!active) return;
+    if (!active || active.questionPausedAt) return;
     const now = Date.now();
     if (active.examDeadline !== null) {
       const left = Math.max(0, Math.ceil((active.examDeadline - now) / 1000));
@@ -1054,6 +1154,7 @@
   }
 
   function finish(timeUp = false) {
+    byId('pauseBtn').hidden = true;
     const { answered, correct, deck, timed, examMode, skipped, startedAt, responses, label, dailyPlanTaskId } = active;
     let completedExam = null;
     if (timed) {
@@ -1062,13 +1163,26 @@
         const response = byQuestion.get(item.id);
         return { id: item.id, status: response?.status || 'unanswered', selected: response?.selected || '', correctLetter: response?.correctLetter || '', elapsedMs: response?.elapsedMs || 0 };
       });
-      completedExam = { id: String(startedAt), label, startedAt, finishedAt: Date.now(), durationMs: Date.now() - startedAt, correct, answered, skipped, total: deck.length, answers: savedAnswers };
+      const finishedAt = timeUp && Number.isFinite(active.examDeadline) ? active.examDeadline : (active.completedAt || Date.now());
+      const elapsed = Math.max(0, finishedAt - startedAt - (active.completedPausedMs ?? active.pausedMs ?? 0));
+      completedExam = { id: String(startedAt), label, startedAt, finishedAt, durationMs: Math.min(active.durationMs, elapsed), correct, answered, skipped, total: deck.length, answers: savedAnswers };
       examHistory.unshift(completedExam);
       examHistory.splice(30);
       save(examHistoryKey, examHistory);
       byId('historyCount').textContent = examHistory.length;
     }
-    if (dailyPlanTaskId) markDailyPlanTaskComplete(dailyPlanTaskId);
+    if (dailyPlanTaskId) {
+      const sessionDay = active.dailyPlanDate || (() => {
+        const date = new Date(startedAt);
+        return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
+      })();
+      if (sessionDay === localDay()) markDailyPlanTaskComplete(dailyPlanTaskId);
+    }
+    if (active.modeKey) {
+      const sessions = load(sessionsByModeKey) || {};
+      delete sessions[active.modeKey];
+      save(sessionsByModeKey, sessions);
+    }
     save(sessionKey, null);
     active = null;
     stopClock();
@@ -1102,11 +1216,13 @@
       saveActiveSession();
     }
     active = null;
+    manualPaused = false;
     wordSession = null;
     stopClock();
     currentTab = tab;
     document.querySelector('.shell').classList.remove('is-practice');
     byId('examClock').hidden = true;
+    byId('pausePanel').hidden = true;
     byId('practiceView').hidden = true;
     byId('englishView').hidden = true;
     document.querySelectorAll('.app-tab').forEach(section => {
@@ -1812,6 +1928,7 @@
       for (const id of Object.keys(questionNotes)) delete questionNotes[id];
       save(questionNotesKey, questionNotes);
       save(sessionKey, null);
+      save(sessionsByModeKey, null);
       paintDeferred();
     }
 
@@ -1922,6 +2039,32 @@
   }
 
   byId('homeBtn').addEventListener('click', home);
+  byId('pauseBtn').addEventListener('click', () => {
+    if (!active) return;
+    updateClocks();
+    if (!active) return;
+    manualPaused = !manualPaused;
+    if (manualPaused) {
+      pauseQuestionClock(true);
+      byId('quiz').hidden = true;
+      byId('examClock').hidden = true;
+      byId('pausePanel').hidden = false;
+      byId('pauseTheory').hidden = active.examMode;
+      byId('pauseTheory').open = false;
+      fillList(byId('pauseTheoryText'), active.deck[active.index].theory);
+      byId('pauseBtn').textContent = '▶ Продолжить';
+      byId('pauseTitle').focus({ preventScroll: true });
+    } else {
+      byId('pausePanel').hidden = true;
+      byId('quiz').hidden = false;
+      byId('examClock').hidden = !active.timed;
+      byId('pauseBtn').textContent = 'Ⅱ Пауза';
+      if (document.visibilityState !== 'hidden') resumeQuestionClock();
+      updateClocks();
+      byId('prompt').focus({ preventScroll: true });
+    }
+    saveActiveSession();
+  });
   byId('backBtn').addEventListener('click', returnToOrigin);
   byId('resultHome').addEventListener('click', home);
   byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
@@ -2124,11 +2267,7 @@
     const hasMeasuredTopic = topics.some(topic => topic.done >= 3);
     if (pool.length) start(pool, (hasMeasuredTopic ? 'Слабые темы · ' : 'Проверка тем · ') + topics.map(topic => topic.title).join(', '), false, 'profile', { count: 15 });
   });
-  byId('resumeSessionBtn').addEventListener('click', resumeSavedSession);
-  byId('discardSessionBtn').addEventListener('click', () => {
-    save(sessionKey, null);
-    paintResumeSession();
-  });
+
   byId('questionNoteInput').addEventListener('input', () => {
     const item = active?.deck[active.index];
     if (!item) return;
@@ -2163,7 +2302,7 @@
       pauseQuestionClock();
       saveActiveSession();
     } else {
-      resumeQuestionClock();
+      if (!manualPaused) resumeQuestionClock();
       updateClocks();
     }
   });
@@ -2172,7 +2311,7 @@
     saveActiveSession();
   });
   window.addEventListener('pageshow', () => {
-    if (document.visibilityState !== 'hidden') resumeQuestionClock();
+    if (document.visibilityState !== 'hidden' && !manualPaused) resumeQuestionClock();
   });
 
   for (const module of modules) {

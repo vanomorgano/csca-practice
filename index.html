@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=35">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="manifest" href="manifest.json?v=38">
+  <link rel="stylesheet" href="style.css?v=38">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=35"></script>
-  <script defer src="vocabulary.js?v=35"></script>
-  <script defer src="app.js?v=35"></script>
+  <script defer src="questions.js?v=38"></script>
+  <script defer src="vocabulary.js?v=38"></script>
+  <script defer src="app.js?v=38"></script>
 </head>
 <body>
   <div class="shell">
@@ -60,7 +60,8 @@
 
         <section class="resume-session panel" id="resumeSessionCard" hidden aria-labelledby="resumeSessionTitle">
           <div class="resume-session-copy"><p class="eyebrow">НЕЗАКОНЧЕННАЯ СЕССИЯ</p><h2 id="resumeSessionTitle">Продолжить тренировку</h2><p id="resumeSessionDescription" class="panel-note"></p></div>
-          <div class="resume-session-actions"><button type="button" class="primary-button" id="resumeSessionBtn">Продолжить →</button><button type="button" class="text-button" id="discardSessionBtn">Закончить сессию</button></div>
+          <div class="resume-session-actions"><button type="button" class="primary-button" id="resumeSessionBtn">Продолжить →</button><button type="button" class="text-button" id="discardSessionBtn">Удалить сохранение</button></div>
+          <div id="otherSessions" class="other-sessions" hidden></div>
         </section>
 
         <section class="mode-section" aria-labelledby="modeTitle">
@@ -233,12 +234,21 @@
       <section id="practiceView" class="practice" aria-label="Тренировка" hidden>
         <div class="practice-top">
           <button type="button" class="quiet-button back-button" id="backBtn"><span aria-hidden="true">←</span> <span id="backLabel">На главную</span></button>
+          <button type="button" class="quiet-button" id="pauseBtn">Ⅱ Пауза</button>
           <div id="examClock" class="exam-clock" hidden>
             <span id="examClockLabel">Время пробника</span>
             <strong id="examTimer" role="timer" aria-label="Время пробника">60:00</strong>
           </div>
         </div>
 
+        <article class="question-card pause-panel" id="pausePanel" hidden>
+          <h1 id="pauseTitle" tabindex="-1">Тренировка на паузе</h1>
+          <p>Условие и варианты скрыты. Нажми «Продолжить», чтобы вернуть задание и таймер.</p>
+          <details class="disclosure theory" id="pauseTheory">
+            <summary><span class="disclosure-icon" aria-hidden="true">ƒ</span> Теория по теме</summary>
+            <div class="disclosure-body"><ol id="pauseTheoryText"></ol></div>
+          </details>
+        </article>
         <article class="question-card" id="quiz">
           <div class="question-meter">
             <span id="modeLabel"></span>

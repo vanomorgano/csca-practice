@@ -1221,3 +1221,11 @@ button:not(:disabled):active { transform: scale(.985); }
   .heat-cell { padding: 8px 7px; }
   .heat-cell-title { font-size: 10px; }
 }
+
+.pause-panel { text-align: center; padding-block: 36px; }
+.pause-panel h1 { font-size: clamp(22px, 5vw, 32px); }
+.pause-panel > p { margin: 10px auto 0; max-width: 440px; color: var(--muted); }
+.pause-panel .theory { margin-top: 20px; text-align: left; }
+.other-sessions { grid-column: 1 / -1; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.other-session-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.other-session-row > span { flex: 1 1 170px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
