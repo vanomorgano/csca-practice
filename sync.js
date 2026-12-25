@@ -182,7 +182,7 @@
       if (hash === base.hash) { status('Прогресс синхронизирован.'); return; }
     }
     const revision = (row?.revision || 0) + 1;
-    const body = JSON.stringify({ user_id: auth.user.id, revision, data });
+    const body = JSON.stringify(row ? { revision, data } : { user_id: auth.user.id, revision, data });
     const result = row
       ? await request('/rest/v1/csca_progress?revision=eq.' + row.revision, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body }, access)
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);

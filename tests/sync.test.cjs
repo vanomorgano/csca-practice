@@ -96,6 +96,8 @@ test('explicit upload uses the latest cloud revision', async () => {
   h.element('cloudUpload').click(); await settle();
   assert.equal(h.row.revision,4);
   assert.ok(h.requests.some(r => r.method === 'PATCH' && r.url.includes('revision=eq.3')));
+  const patch = h.requests.find(r => r.method === 'PATCH');
+  assert.deepEqual(Object.keys(JSON.parse(patch.body)).sort(), ['data','revision']);
 });
 test('cloud JSON field order does not change the progress fingerprint', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
