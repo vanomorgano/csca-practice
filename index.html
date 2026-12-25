@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json?v=38">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="manifest" href="manifest.json?v=39">
+  <link rel="stylesheet" href="style.css?v=39">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -25,9 +25,9 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=38"></script>
-  <script defer src="vocabulary.js?v=38"></script>
-  <script defer src="app.js?v=38"></script>
+  <script defer src="questions.js?v=39"></script>
+  <script defer src="vocabulary.js?v=39"></script>
+  <script defer src="app.js?v=39"></script>
 </head>
 <body>
   <div class="shell">
@@ -173,8 +173,9 @@
           <dl class="stats">
             <div><dt>Ответов</dt><dd id="done">0</dd></div>
             <div><dt>Точность</dt><dd id="accuracy">—</dd></div>
-            <div><dt>Дней подряд</dt><dd id="streak">0</dd></div>
+            <div><dt>Среднее время</dt><dd id="averageTime">—</dd></div>
           </dl>
+          <p class="panel-note" id="timingCount">0 ответов с замером</p>
           <button type="button" class="row-button weak-spots-button" id="weakSpotsBtn">
             <span>Тренировка слабых тем</span><strong id="weakSpotsCount">3 темы</strong><span aria-hidden="true">→</span>
           </button>

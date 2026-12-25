@@ -7,6 +7,7 @@
   const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
   const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
   const statsKey = 'cscaStats';
+  const timingStatsKey = 'cscaTimingStats';
   const mistakesKey = 'cscaWrong';
   const deferredKey = 'cscaDeferred';
   const languageKey = 'cscaQuestionLanguage';
@@ -110,6 +111,29 @@
     lastDay: typeof storedStats.lastDay === 'string' ? storedStats.lastDay : '',
     byTopic: storedStats.byTopic && typeof storedStats.byTopic === 'object' ? storedStats.byTopic : {}
   };
+  const storedTiming = load(timingStatsKey);
+  function cleanTiming(value) {
+    return { count: nonNegativeInt(value?.count), totalMs: nonNegativeInt(value?.totalMs) };
+  }
+  const timing = {
+    all: cleanTiming(storedTiming?.all),
+    byTopic: Object.fromEntries(Object.entries(storedTiming?.byTopic || {}).map(([id, value]) => [id, cleanTiming(value)]))
+  };
+  function recordAnswerTime(group, elapsedMs) {
+    if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) return;
+    const topic = timing.byTopic[group] ||= { count: 0, totalMs: 0 };
+    for (const entry of [timing.all, topic]) {
+      entry.count++;
+      entry.totalMs += elapsedMs;
+    }
+    save(timingStatsKey, timing);
+  }
+  function averageTime(entry) {
+    if (!entry?.count) return '—';
+    const seconds = Math.round(entry.totalMs / entry.count / 1000);
+    const minutes = Math.floor(seconds / 60);
+    return minutes ? minutes + ' мин ' + String(seconds % 60).padStart(2, '0') + ' с' : seconds + ' с';
+  }
   const storedDailyStats = load(dailyStatsKey);
   const dailyStats = storedDailyStats && typeof storedDailyStats === 'object' && !Array.isArray(storedDailyStats)
     ? Object.fromEntries(Object.entries(storedDailyStats).filter(([, value]) => value && Number.isSafeInteger(value.done) && value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0).map(([date, value]) => [date, { done: value.done, correct: Math.min(value.done, value.correct) }]))
@@ -1048,7 +1072,9 @@
     clearDeferred(item);
     const correct = value === item.answer;
     const correctLetter = correctChoiceLetter(item);
-    active.responses.push({ id: item.id, status: correct ? 'correct' : 'wrong', selected: value, correctLetter, elapsedMs: Date.now() - active.questionStartedAt });
+    const elapsedMs = Math.max(0, Date.now() - active.questionStartedAt);
+    active.responses.push({ id: item.id, status: correct ? 'correct' : 'wrong', selected: value, correctLetter, elapsedMs });
+    recordAnswerTime(item.group, elapsedMs);
     for (const button of choiceButtons) button.disabled = true;
     if (active.examMode) {
       selected.classList.add('is-recorded');
@@ -1677,8 +1703,8 @@
     byId('homeDone').textContent = stats.done;
     byId('homeDoneNoun').textContent = russianCount(stats.done, 'ответ', 'ответа', 'ответов');
     byId('homeAccuracy').textContent = stats.done ? Math.round(stats.correct * 100 / stats.done) + '%' : '—';
-    const streak = stats.lastDay === localDay() || stats.lastDay === localDay(-1) ? stats.streak : 0;
-    byId('streak').textContent = streak;
+    byId('averageTime').textContent = averageTime(timing.all);
+    byId('timingCount').textContent = timing.all.count + ' ' + russianCount(timing.all.count, 'ответ с замером', 'ответа с замером', 'ответов с замером');
     const lists = getMistakeLists();
     byId('wrongCount').textContent = lists.current.length + lists.archived.length;
     byId('favoriteCount').textContent = favorites.size + formulaFavorites.size;
@@ -1844,6 +1870,9 @@
         const accuracy = done ? Math.round(correct * 100 / done) + '% точность' : 'Пока нет ответов';
         copy.append(create('small', '', group.translation));
         copy.append(create('small', '', done ? done + ' ' + russianCount(done, 'ответ', 'ответа', 'ответов') + ' · ' + accuracy : accuracy));
+        const measured = timing.byTopic[group.id];
+        copy.append(create('small', 'topic-time', 'Среднее время: ' + averageTime(measured) +
+          (measured?.count ? ' · ' + measured.count + ' ' + russianCount(measured.count, 'замер', 'замера', 'замеров') : '')));
         const button = create('button', 'topic-stat-practice', 'Тренировать →');
         button.type = 'button';
         button.setAttribute('aria-label', 'Тренировать тему ' + group.title);
@@ -1902,6 +1931,9 @@
     stats.streak = 0;
     stats.lastDay = '';
     stats.byTopic = {};
+    timing.all = { count: 0, totalMs: 0 };
+    timing.byTopic = {};
+    save(timingStatsKey, timing);
     save(statsKey, stats);
     for (const date of Object.keys(dailyStats)) delete dailyStats[date];
     save(dailyStatsKey, dailyStats);

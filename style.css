@@ -1229,3 +1229,5 @@ button:not(:disabled):active { transform: scale(.985); }
 .other-sessions { grid-column: 1 / -1; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .other-session-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .other-session-row > span { flex: 1 1 170px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.topic-stat-copy .topic-time { color: #a7d6bc; font-variant-numeric: tabular-nums; }
+.stats #averageTime { font-size: clamp(16px, 3.2vw, 25px); }
