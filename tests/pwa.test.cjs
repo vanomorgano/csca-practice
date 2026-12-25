@@ -145,30 +145,30 @@ function workerHarness() {
 
 test('worker installs a complete offline shell and retains earlier releases on activation', async () => {
   const h = workerHarness();
-  for (const name of ['csca-math-v37', 'csca-math-v38', 'csca-math-v39', 'unrelated']) await h.caches.open(name);
+  for (const name of ['csca-math-v38', 'csca-math-v39', 'csca-math-v40', 'unrelated']) await h.caches.open(name);
   await h.lifecycle('install');
   assert.equal(h.state.skipped, true);
   await h.lifecycle('activate');
   assert.equal(h.state.claimed, true);
-  assert.deepEqual([...h.buckets.keys()].sort(), ['csca-math-v38', 'csca-math-v39', 'csca-math-v40', 'unrelated'].sort());
+  assert.deepEqual([...h.buckets.keys()].sort(), ['csca-math-v39', 'csca-math-v40', 'csca-math-v42', 'unrelated'].sort());
   h.setNetwork(async () => { throw new Error('offline'); });
   const home = await h.fetch(scope, 'navigate');
-  assert.match(await home.text(), /app\.js\?v=40/);
-  assert.equal((await h.fetch(scope + 'app.js?v=40')).status, 200);
+  assert.match(await home.text(), /app\.js\?v=42/);
+  assert.equal((await h.fetch(scope + 'app.js?v=42')).status, 200);
   assert.equal((await h.fetch(scope + 'icons/maskable-512.png')).status, 200);
   assert.equal(await h.fetch('https://example.com/app.js'), undefined);
   assert.equal(await h.fetch('https://vanomorgano.github.io/other/app.js'), undefined);
-  assert.equal(await h.fetch(scope + 'app.js?v=40', 'cors', 'POST'), undefined);
+  assert.equal(await h.fetch(scope + 'app.js?v=42', 'cors', 'POST'), undefined);
 });
 
 test('failed or stale deployments do not activate or replace the previous shell', async () => {
   const h = workerHarness();
-  await h.caches.open('csca-math-v39');
+  await h.caches.open('csca-math-v40');
   h.setNetwork(async () => new Response('old page', { headers: { 'Content-Type': 'text/html' } }));
   await assert.rejects(h.lifecycle('install'), /does not match/);
   assert.equal(h.state.skipped, false);
-  assert.equal(h.buckets.has('csca-math-v39'), true);
-  assert.equal(h.buckets.has('csca-math-v40'), false);
+  assert.equal(h.buckets.has('csca-math-v40'), true);
+  assert.equal(h.buckets.has('csca-math-v42'), false);
   const missing = workerHarness();
   missing.setNetwork(async () => new Response('missing', { status: 404 }));
   await assert.rejects(missing.lifecycle('install'), /precache failed/);
@@ -178,10 +178,10 @@ test('failed or stale deployments do not activate or replace the previous shell'
 test('a newer online page cannot poison the current offline shell', async () => {
   const h = workerHarness();
   await h.lifecycle('install');
-  h.setNetwork(async () => new Response(html.replaceAll('?v=40', '?v=41'), { headers: { 'Content-Type': 'text/html' } }));
-  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=41/);
+  h.setNetwork(async () => new Response(html.replaceAll('?v=42', '?v=43'), { headers: { 'Content-Type': 'text/html' } }));
+  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=43/);
   h.setNetwork(async () => { throw new Error('offline'); });
-  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=40/);
+  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=42/);
 });
 
 test('open older pages can still load their versioned assets', async () => {

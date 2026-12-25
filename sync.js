@@ -7,9 +7,53 @@
     'cscaDailyStats','cscaActiveSession','cscaSessionsByMode','cscaQuestionNotes','cscaQuestionReports'];
   const sessionKey = 'cscaCloudAuthV1', baselineKey = 'cscaCloudBaselineV1';
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
+  const ownerKey = 'cscaCloudOwnerV1';
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   const snapshot = () => ({ format: 1, values: Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])) });
+  const parsed = (data, key, fallback) => {
+    try { return JSON.parse(data.values[key]) ?? fallback; } catch { return fallback; }
+  };
+  const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const add = (a, b) => Math.min(Number.MAX_SAFE_INTEGER, count(a) + count(b));
+  function mergeIndependent(local, cloud) {
+    // Historical counters have no event IDs. The user must confirm that they are independent.
+    const result = { format: 1, values: { ...cloud.values } };
+    const put = (key, value) => { result.values[key] = JSON.stringify(value); };
+    const pair = key => [object(parsed(local, key, {})), object(parsed(cloud, key, {}))];
+    const counters = (a, b, names) => Object.fromEntries(names.map(name => [name, add(a?.[name], b?.[name])]));
+    const combineMap = (a, b, combine) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])]
+      .map(key => [key, combine(a[key], b[key])]));
+    const [a, b] = pair('cscaStats');
+    const latest = String(a.lastDay || '') >= String(b.lastDay || '') ? a : b;
+    put('cscaStats', { ...counters(a, b, ['done', 'correct']), streak: count(latest.streak),
+      lastDay: latest.lastDay || '', byTopic: combineMap(object(a.byTopic), object(b.byTopic), (x,y) => counters(x,y,['done','correct'])) });
+    const [ta, tb] = pair('cscaTimingStats');
+    put('cscaTimingStats', { all: counters(ta.all,tb.all,['count','totalMs']),
+      byTopic: combineMap(object(ta.byTopic),object(tb.byTopic),(x,y) => counters(x,y,['count','totalMs'])) });
+    const [da, db] = pair('cscaDailyStats');
+    put('cscaDailyStats', combineMap(da,db,(x,y) => counters(x,y,['done','correct'])));
+    const [wa, wb] = pair('cscaEnglishWordStats');
+    put('cscaEnglishWordStats', combineMap(wa,wb,(x,y) => counters(x,y,['seen','correct'])));
+    for (const key of ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites']) {
+      const x = parsed(local,key,[]), y = parsed(cloud,key,[]);
+      put(key,[...new Set([...(Array.isArray(x)?x:[]),...(Array.isArray(y)?y:[])])]);
+    }
+    for (const key of ['cscaReviewSchedule','cscaEnglishWordReview','cscaFormulaRecall','cscaQuestionNotes']) {
+      const [x,y] = pair(key);
+      put(key,{ ...y, ...x });
+    }
+    const history = [...(Array.isArray(parsed(local,'cscaExamHistory',[])) ? parsed(local,'cscaExamHistory',[]) : []),
+      ...(Array.isArray(parsed(cloud,'cscaExamHistory',[])) ? parsed(cloud,'cscaExamHistory',[]) : [])];
+    put('cscaExamHistory', [...new Map(history.map((entry,i) => [entry?.startedAt ?? 'unknown-'+i, entry])).values()]
+      .sort((x,y) => (y?.startedAt || 0)-(x?.startedAt || 0)).slice(0,30));
+    // Keep this device's current session and preferences.
+    for (const key of ['cscaQuestionLanguage','cscaDailyPlan','cscaActiveSession','cscaSessionsByMode','cscaQuestionReports']) {
+      if (local.values[key] != null) result.values[key] = local.values[key];
+    }
+    return result;
+  }
   function valid(data) {
     if (!data || data.format !== 1 || !data.values || typeof data.values !== 'object') return false;
     return keys.every(key => {
@@ -28,6 +72,7 @@
         if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
       }
       write(baselineKey, pending.baseline);
+      write(ownerKey, pending.baseline.user);
       localStorage.removeItem(pendingKey);
     }
   } catch { /* The backup remains available if storage fails. */ }
@@ -85,6 +130,20 @@
     const rows = await request('/rest/v1/csca_progress?select=revision,data', {}, access);
     return { row: rows[0] || null, access };
   }
+  function hasProgress(data) {
+    const stats = parsed(data,'cscaStats',{});
+    const words = parsed(data,'cscaEnglishWordStats',{});
+    return count(stats.done) > 0 || Object.values(object(words)).some(v => count(v?.seen) > 0) ||
+      ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaExamHistory'].some(key => {
+        const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
+      }) || ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
+  }
+  async function stageDownload(data, row, accessHash) {
+    write(backupKey, snapshot());
+    write(pendingKey, { data, baseline: { user: auth.user.id, revision: row.revision, hash: accessHash } });
+    location.reload();
+  }
+  function showMerge(show) { if (byId('cloudMerge')) byId('cloudMerge').hidden = !show; }
   async function guarded(fn) {
     if (busy) return;
     busy = true;
@@ -98,8 +157,26 @@
     const base = read(baselineKey);
     const sameUser = base?.user === auth.user.id;
     if (!explicit) {
-      if (!sameUser) { status('Выбери, какой прогресс сохранить при первом входе.'); return; }
+      showMerge(false);
+      if (!sameUser) {
+        const owner = read(ownerKey) || base?.user;
+        if (owner && owner !== auth.user.id) {
+          status('На устройстве остался прогресс другого аккаунта. Выбери копию вручную.'); return;
+        }
+        if (!row) return upload(true);
+        const cloudHash = await digest(row.data);
+        if (hash === cloudHash) {
+          write(baselineKey, { user: auth.user.id, revision: row.revision, hash });
+          write(ownerKey, auth.user.id);
+          status('Прогресс синхронизирован.'); return;
+        }
+        if (!hasProgress(data) && valid(row.data)) return stageDownload(row.data, row, cloudHash);
+        showMerge(true);
+        status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return;
+      }
       if (row?.revision !== base.revision) {
+        if (row && hash === base.hash && valid(row.data)) return stageDownload(row.data, row, await digest(row.data));
+        showMerge(false);
         status('В облаке есть изменения. Выбери загрузку или сохранение вручную.'); return;
       }
       if (hash === base.hash) { status('Прогресс синхронизирован.'); return; }
@@ -111,6 +188,7 @@
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
     write(baselineKey, { user: auth.user.id, revision, hash });
+    write(ownerKey, auth.user.id);
     status('Прогресс сохранён в облаке.');
   }
   async function check() {
@@ -132,6 +210,14 @@
     }
     // Supabase redirects a successful email login with tokens in the URL fragment.
     const params = new URLSearchParams(location.hash.slice(1));
+    const query = new URLSearchParams(location.search || '');
+    const oauthError = params.has('error') || params.has('error_description') || query.has('error') || query.has('error_description');
+    if (oauthError) {
+      for (const key of ['error','error_code','error_description']) query.delete(key);
+      history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query.toString() : ''));
+      status('Вход Google не завершён. Проверь настройки Google в Supabase и попробуй снова.');
+      byId('statsBtn')?.click();
+    }
     if (params.has('access_token')) {
       const access = params.get('access_token'), refresh = params.get('refresh_token');
       history.replaceState(null, '', location.pathname + location.search);
@@ -139,8 +225,9 @@
         const user = await request('/auth/v1/user', {}, access);
         saveAuth({ access_token: access, refresh_token: refresh, expires_in: Number(params.get('expires_in')), user });
         paint();
+        byId('statsBtn')?.click();
       } catch { status('Не удалось завершить вход. Запроси новую ссылку.'); }
-    } else if (params.has('error_description')) {
+    } else if (!oauthError && params.has('error_description')) {
       history.replaceState(null, '', location.pathname + location.search);
       status('Ссылка недействительна или устарела. Запроси новую.');
     }
@@ -164,6 +251,18 @@
     byId('cloudUpload').addEventListener('click', () => {
       if (confirm('Заменить облачный прогресс данными этого устройства?')) guarded(() => upload(true));
     });
+    byId('cloudMerge')?.addEventListener('click', () => guarded(async () => {
+      const { row } = await remote();
+      if (!row || !valid(row.data)) { status('В облаке нет подходящих данных.'); return; }
+      if (!confirm('Объединить статистику? Счётчики сложатся. Если ответы уже совпадают, они будут посчитаны дважды. Резервные копии сохранятся на устройстве.')) return;
+      const local = snapshot();
+      write('cscaCloudMergeBackupV1', { local, cloud: row.data });
+      write(backupKey, local);
+      write(pendingKey, { data: mergeIndependent(local, row.data), baseline: {
+        user: auth.user.id, revision: row.revision, hash: await digest(row.data)
+      } });
+      location.reload();
+    }));
     byId('cloudDownload').addEventListener('click', () => guarded(async () => {
       const { row } = await remote();
       if (!row || !valid(row.data)) { status('В облаке пока нет подходящего прогресса.'); return; }

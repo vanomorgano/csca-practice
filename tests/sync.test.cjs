@@ -45,7 +45,31 @@ function harness({ revision = 1, baseline = 1 } = {}) {
 test('first login never overwrites existing cloud without a choice', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
   assert.equal(h.requests.filter(r => r.method !== 'GET').length,0);
-  assert.match(h.element('cloudStatus').textContent,/Выбери/);
+  assert.match(h.element('cloudStatus').textContent,/Объедини/);
+});
+test('first login creates cloud copy when it does not exist', async () => {
+  const h=harness({revision:0,baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.row.revision,1);
+  assert.equal(h.get('cscaCloudBaselineV1').user,'user-1');
+});
+test('first login on an empty device downloads the existing cloud copy', async () => {
+  const h=harness({baseline:0}); h.put('cscaStats',{done:0});
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.events.reloaded,true);
+  assert.equal(h.get('cscaCloudPendingV1').baseline.revision,1);
+});
+test('explicit merge keeps both independent counters and backups', async () => {
+  const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  h.element('cloudMerge').click(); await settle();
+  assert.equal(JSON.parse(h.get('cscaCloudPendingV1').data.values.cscaStats).done,12);
+  assert.ok(h.get('cscaCloudMergeBackupV1').local);
+  assert.ok(h.get('cscaCloudMergeBackupV1').cloud);
+});
+test('a different account cannot automatically receive local progress', async () => {
+  const h=harness({revision:0,baseline:0}); h.put('cscaCloudOwnerV1','other-user');
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.row,null);
+  assert.match(h.element('cloudStatus').textContent,/другого аккаунта/);
 });
 test('a remote revision conflict never automatically overwrites cloud', async () => {
   const h=harness({revision:2,baseline:1}); await h.events.DOMContentLoaded(); await settle();
