@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSCA · Проверка размеров экрана</title>
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+  body { margin: 20px; font: 15px/1.5 system-ui, sans-serif; background: #17191c; color: #eee; }
+  iframe { display: block; border: 1px solid #555; margin-top: 16px; }
+  pre { white-space: pre-wrap; }
+</style>
+<h1>Проверка размеров экрана</h1>
+<p>Запускайте только на локальной копии. Проверяются размеры страницы и кнопок на четырёх размерах экрана.</p>
+<pre id="report" role="status">Загрузка…</pre>
+<iframe id="app" title="Локальная версия CSCA"></iframe>
+<script>
+'use strict';
+const frame = document.getElementById('app');
+const report = document.getElementById('report');
+const sizes = [[768, 1024], [800, 1280], [1024, 768], [1280, 800]];
+const tabs = ['home', 'practice', 'reference', 'profile'];
+const nextFrame = win => new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+if (location.hostname !== '127.0.0.1') {
+  report.textContent = 'Запустите локальный тестовый сервер.';
+} else {
+frame.addEventListener('load', async () => {
+  const results = [];
+  try {
+    const win = frame.contentWindow;
+    const doc = win.document;
+    if (!doc.querySelector('#bankCount')?.textContent || !doc.querySelector('#appNav')) throw new Error('Приложение не загрузилось');
+    for (const [width, height] of sizes) {
+      frame.width = width;
+      frame.height = height;
+      await nextFrame(win);
+      for (const tab of tabs) {
+        doc.querySelector('[data-tab="' + tab + '"]').click();
+        await nextFrame(win);
+        const overflow = doc.documentElement.scrollWidth > doc.documentElement.clientWidth + 1;
+        const buttons = [...doc.querySelectorAll('button, input, select')].filter(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.width && rect.height && (rect.left < -1 || rect.right > win.innerWidth + 1);
+        });
+        const nav = [...doc.querySelectorAll('.nav-item')].map(el => el.getBoundingClientRect());
+        const overlap = nav.some((rect, i) => i > 0 && rect.left < nav[i - 1].right - 1);
+        const active = !doc.getElementById(tab + 'Tab').hidden;
+        const ok = !overflow && !buttons.length && !overlap && active;
+        results.push((ok ? 'OK' : 'ПРОВЕРИТЬ') + ' ' + width + '×' + height + ' · ' + tab +
+          (overflow ? ' · горизонтальная прокрутка' : '') +
+          (buttons.length ? ' · вне экрана: ' + buttons.slice(0, 4).map(el => el.id || el.textContent.trim().slice(0, 25)).join(', ') : '') +
+          (overlap ? ' · кнопки навигации перекрываются' : '') + (!active ? ' · вкладка не открылась' : ''));
+      }
+    }
+    doc.querySelector('[data-tab="home"]').click();
+    if (win.__pwaTestErrors) {
+      results.push(win.__pwaTestErrors.length ? 'Ошибки консоли: ' + win.__pwaTestErrors.join(' | ') : 'OK · Ошибок консоли не найдено');
+    }
+    const registration = await Promise.race([
+      win.navigator.serviceWorker.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Service Worker не готов')), 10000))
+    ]);
+    results.push('OK · Service Worker: ' + new URL(registration.scope).pathname);
+    const base = new URL('../', location.href);
+    const manifest = await (await fetch(new URL('manifest.json', base))).json();
+    for (const icon of manifest.icons) {
+      const response = await fetch(new URL(icon.src, base));
+      if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') {
+        throw new Error('Недоступная иконка ' + icon.src);
+      }
+    }
+    results.push('OK · Все PNG доступны');
+    // Only the loopback test server implements this control endpoint.
+    const control = location.hostname === '127.0.0.1' ? await fetch('/__pwa_test/status').then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    if (control?.localPwaTest && location.hostname === '127.0.0.1') {
+      try {
+        await fetch('/__pwa_test/offline?on=1');
+        const loaded = new Promise((resolve, reject) => {
+          frame.addEventListener('load', resolve, { once: true });
+          setTimeout(() => reject(new Error('Офлайн-страница не открылась')), 10000);
+        });
+        frame.src = '../index.html?offline-test=1';
+        await loaded;
+        const offline = frame.contentWindow;
+        if (!offline.document.querySelector('#topics')?.children.length || !offline.document.querySelector('#homeTab')) {
+          throw new Error('Офлайн-приложение не загрузилось');
+        }
+        results.push('OK · Повторное открытие без сети');
+      } finally {
+        await fetch('/__pwa_test/offline?on=0').catch(() => {});
+      }
+    }
+    frame.width = 800;
+    frame.height = 1280;
+  } catch (error) {
+    results.push('Ошибка: ' + error.message);
+  }
+  report.textContent = results.join('\n');
+}, { once: true });
+frame.src = '../index.html';
+}
+</script>
+</html>

@@ -2062,7 +2062,19 @@
     window.addEventListener('offline', updateOfflineStatus);
     navigator.serviceWorker.addEventListener('controllerchange', updateOfflineStatus);
     updateOfflineStatus();
-    navigator.serviceWorker.register('./service-worker.js').then(() => navigator.serviceWorker.ready).then(() => {
+    navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(registration => {
+      let lastUpdateCheck = Date.now();
+      const checkForUpdate = () => {
+        if (!navigator.onLine || Date.now() - lastUpdateCheck < 5 * 60 * 1000) return;
+        lastUpdateCheck = Date.now();
+        registration.update().catch(() => {});
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate();
+      });
+      window.addEventListener('online', checkForUpdate);
+      return navigator.serviceWorker.ready;
+    }).then(() => {
       offlineCacheReady = true;
       updateOfflineStatus();
     }).catch(() => {

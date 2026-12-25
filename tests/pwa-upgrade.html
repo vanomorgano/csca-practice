@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSCA · Проверка обновления PWA</title>
+<link rel="icon" href="../icons/icon-192.png">
+<h1>Проверка обновления PWA</h1>
+<p>Только для локального тестового сервера с копией предыдущей версии.</p>
+<pre id="report" role="status">Проверка…</pre>
+<iframe id="app" title="Тестовая версия" width="800" height="600"></iframe>
+<script>
+'use strict';
+(async () => {
+  const report = document.getElementById('report');
+  const frame = document.getElementById('app');
+  const control = async path => {
+    const response = await fetch('/__pwa_test/' + path, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Нет локального тестового сервера');
+    return response.json();
+  };
+  if (location.hostname !== '127.0.0.1') { report.textContent = 'Запустите локально.'; return; }
+  let started = false;
+  try {
+    if (!(await control('status')).legacyAvailable) throw new Error('Не указана предыдущая версия');
+    await control('release?version=39');
+    started = true;
+    const loaded = new Promise((resolve, reject) => {
+      frame.addEventListener('load', resolve, { once: true });
+      setTimeout(() => reject(new Error('Не открылась версия 39')), 15000);
+    });
+    frame.src = '../index.html?legacy-test=1';
+    await loaded;
+    const win = frame.contentWindow;
+    const registration = await Promise.race([
+      win.navigator.serviceWorker.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Старый кеш не готов')), 15000))
+    ]);
+    if (!(await win.caches.has('csca-math-v39'))) throw new Error('Кеш v39 не найден');
+    const id = win.CSCA.questions[0].id;
+    const now = Date.now();
+    const session = { modeKey: 'test-mode', label: 'Тестовая тренировка', deck: [id], index: 0,
+      startedAt: now, savedAt: now, timed: false, examMode: false, answered: 0, skipped: 0 };
+    const samples = {
+      cscaStats: { done: 2, correct: 1, streak: 1, lastDay: '2026-12-25', byTopic: {} },
+      cscaTimingStats: { all: { count: 2, totalMs: 20000 }, byTopic: {} },
+      cscaFavorites: [id], cscaWrong: [id], cscaDeferred: [id],
+      cscaExamHistory: [{ id: String(now), startedAt: now, finishedAt: now + 10000,
+        durationMs: 10000, correct: 1, total: 1, answered: 1, answers: [{ id, status: 'correct', selected: 'A' }] }],
+      cscaActiveSession: session, cscaSessionsByMode: { 'test-mode': session },
+      cscaQuestionNotes: { [id]: 'Тестовая заметка' }
+    };
+    for (const [key, value] of Object.entries(samples)) win.localStorage.setItem(key, JSON.stringify(value));
+    const before = Object.fromEntries(Object.keys(samples).map(key => [key, win.localStorage.getItem(key)]));
+    await control('release?version=40');
+    const activated = new Promise((resolve, reject) => {
+      win.navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+      setTimeout(() => reject(new Error('Обновление не активировалось')), 20000);
+    });
+    await registration.update();
+    await activated;
+    const updatedPage = new Promise((resolve, reject) => {
+      frame.addEventListener('load', resolve, { once: true });
+      setTimeout(() => reject(new Error('Новая страница не открылась')), 15000);
+    });
+    frame.src = '../index.html?updated-test=1';
+    await updatedPage;
+    if (!frame.contentDocument.querySelector('script[src="app.js?v=40"]')) throw new Error('Открылась старая страница');
+    for (const [key, value] of Object.entries(before)) {
+      if (frame.contentWindow.localStorage.getItem(key) !== value) throw new Error('Изменились данные ' + key);
+    }
+    if (!(await win.caches.has('csca-math-v40'))) throw new Error('Новый кеш не найден');
+    report.textContent = 'OK · Обновление v39 → v40 активировано.\nOK · Статистика, время, избранное, история, заметки и тренировка сохранены.';
+  } catch (error) {
+    report.textContent = 'ПРОВЕРИТЬ · ' + error.message;
+  } finally {
+    if (started) await control('release?version=40').catch(() => {});
+  }
+})();
+</script>
+</html>
