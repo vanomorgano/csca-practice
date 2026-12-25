@@ -1231,3 +1231,9 @@ button:not(:disabled):active { transform: scale(.985); }
 .other-session-row > span { flex: 1 1 170px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .topic-stat-copy .topic-time { color: #a7d6bc; font-variant-numeric: tabular-nums; }
 .stats #averageTime { font-size: clamp(16px, 3.2vw, 25px); }
+
+.cloud-panel { margin-bottom: 16px; }
+.cloud-panel form, .cloud-panel #cloudControls { display: grid; gap: 10px; }
+.cloud-panel [hidden] { display: none; }
+.cloud-panel input { width: 100%; padding: 12px; border: 1px solid var(--border, #45454f); border-radius: 12px; background: #17181d; color: inherit; font: inherit; }
+.cloud-panel #cloudStatus { overflow-wrap: anywhere; }

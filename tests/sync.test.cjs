@@ -1,0 +1,92 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const { webcrypto, createHash } = require('node:crypto');
+const source = fs.readFileSync(require.resolve('../sync.js'), 'utf8');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+async function settle() { for (let i=0;i<20;i++) await tick(); }
+function harness({ revision = 1, baseline = 1 } = {}) {
+  const values = new Map(), events = {}, elements = {}, requests = [], timers = [];
+  const put = (k,v) => values.set(k, JSON.stringify(v));
+  const get = k => values.has(k) ? JSON.parse(values.get(k)) : null;
+  const auth = { user: { id:'user-1', email:'test@example.com' }, access_token:'access', refresh_token:'refresh', expires_at: 9999999999 };
+  put('cscaCloudAuthV1', auth);
+  put('cscaStats', { done: 3 });
+  if (baseline) put('cscaCloudBaselineV1', { user:'user-1', revision:baseline, hash:'old' });
+  let row = revision ? { revision, data:{ format:1, values:{ cscaStats:JSON.stringify({done:9}) } } } : null;
+  const element = id => elements[id] ||= { hidden:false, textContent:'', value:'test@example.com',
+    querySelector: () => ({ disabled:false }), addEventListener(type, fn) { this[type] = fn; } };
+  const ctx = {
+    window: { CSCA_SYNC_CONFIG:{url:'https://example.supabase.co',publishableKey:'public'},
+      addEventListener(type,fn) { events[type] = fn; } },
+    document: { visibilityState:'visible', getElementById:element, addEventListener(type,fn) { events[type] = fn; } },
+    localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
+    navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search:'', assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
+    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, confirm:() => true,
+    setTimeout:fn => { timers.push(fn); return timers.length; }, clearTimeout(){}, setInterval(){},
+    fetch: async (url, opts={}) => {
+      requests.push({url,method:opts.method || 'GET',body:opts.body});
+      let result;
+      if (!opts.method) result = row ? [row] : [];
+      else if (opts.method === 'PATCH') {
+        if (!row || !url.includes('revision=eq.' + row.revision)) result = [];
+        else { row = JSON.parse(opts.body); result = [row]; }
+      } else if (opts.method === 'POST' && url.includes('/rest/')) {
+        row = JSON.parse(opts.body); result = [row];
+      } else result = {};
+      return { ok:true, text:async () => JSON.stringify(result) };
+    }
+  };
+  vm.runInNewContext(source,ctx);
+  return { events, element, get, put, requests, timers, get row() {return row;}, set row(v) {row=v;} };
+}
+test('first login never overwrites existing cloud without a choice', async () => {
+  const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.requests.filter(r => r.method !== 'GET').length,0);
+  assert.match(h.element('cloudStatus').textContent,/Выбери/);
+});
+test('a remote revision conflict never automatically overwrites cloud', async () => {
+  const h=harness({revision:2,baseline:1}); await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.row.revision,2);
+  assert.equal(h.requests.filter(r => r.method === 'PATCH').length,0);
+  assert.match(h.element('cloudStatus').textContent,/изменения/);
+});
+test('local edits upload with a revision check when cloud is unchanged', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.row.revision,2);
+  assert.ok(h.requests.some(r => r.method === 'PATCH' && r.url.includes('revision=eq.1')));
+  assert.equal(h.get('cscaCloudBaselineV1').revision,2);
+});
+test('download saves a backup before staging a replacement', async () => {
+  const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  h.element('cloudDownload').click(); await settle();
+  assert.equal(h.get('cscaCloudBackupV1').values.cscaStats,JSON.stringify({done:3}));
+  assert.equal(h.get('cscaCloudPendingV1').data.values.cscaStats,JSON.stringify({done:9}));
+  assert.deepEqual(h.get('cscaStats'),{done:3});
+  assert.equal(h.events.reloaded,true);
+});
+test('explicit upload uses the latest cloud revision', async () => {
+  const h=harness({revision:3,baseline:1}); await h.events.DOMContentLoaded(); await settle();
+  h.element('cloudUpload').click(); await settle();
+  assert.equal(h.row.revision,4);
+  assert.ok(h.requests.some(r => r.method === 'PATCH' && r.url.includes('revision=eq.3')));
+});
+test('cloud JSON field order does not change the progress fingerprint', async () => {
+  const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  h.element('cloudUpload').click(); await settle();
+  const originalHash=h.get('cscaCloudBaselineV1').hash;
+  h.row={ ...h.row, data:{ values:Object.fromEntries(Object.entries(h.row.data.values).reverse()), format:1 } };
+  h.element('cloudDownload').click(); await settle();
+  assert.equal(h.get('cscaCloudPendingV1').baseline.hash,originalHash);
+});
+test('Google login uses the project and returns to the application', async () => {
+  const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
+  h.element('cloudGoogle').click();
+  const url=new URL(h.events.destination);
+  assert.equal(url.origin,'https://example.supabase.co');
+  assert.equal(url.pathname,'/auth/v1/authorize');
+  assert.equal(url.searchParams.get('provider'),'google');
+  assert.equal(url.searchParams.get('redirect_to'),'https://example.com/csca-practice/');
+});

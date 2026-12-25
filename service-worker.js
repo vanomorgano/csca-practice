@@ -1,16 +1,18 @@
 'use strict';
 
 const CACHE_PREFIX = 'csca-math-';
-const VERSION = 40;
+const VERSION = 41;
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=40',
-  './questions.js?v=40',
-  './vocabulary.js?v=40',
-  './app.js?v=40',
-  './manifest.json?v=40',
+  './style.css?v=41',
+  './questions.js?v=41',
+  './vocabulary.js?v=41',
+  './app.js?v=41',
+  './sync-config.js?v=41',
+  './sync.js?v=41',
+  './manifest.json?v=41',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',
@@ -20,7 +22,7 @@ const APP_SHELL = [
 const inScope = path => new URL(path, self.registration.scope);
 
 function isCurrentPage(html) {
-  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'manifest.json']
+  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'sync.js', 'manifest.json']
     .every(file => html.includes(file + '?v=' + VERSION + '"'));
 }
 
@@ -91,7 +93,7 @@ self.addEventListener('fetch', event => {
 
   // Only application resources are cached. Other requests keep normal browser behaviour.
   const relativePath = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
+  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
   event.respondWith((async () => {
     const cached = await cachedAsset(request);
     if (cached) return cached;

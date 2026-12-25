@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=40">
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="manifest" href="manifest.json?v=41">
+  <link rel="stylesheet" href="style.css?v=41">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -27,9 +27,11 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=40"></script>
-  <script defer src="vocabulary.js?v=40"></script>
-  <script defer src="app.js?v=40"></script>
+  <script defer src="questions.js?v=41"></script>
+  <script defer src="vocabulary.js?v=41"></script>
+  <script defer src="sync-config.js?v=41"></script>
+  <script defer src="sync.js?v=41"></script>
+  <script defer src="app.js?v=41"></script>
 </head>
 <body>
   <div class="shell">
@@ -170,6 +172,23 @@
           <h1 id="profileTitle" tabindex="-1">Мой прогресс</h1>
           <p>Ответы и задания, к которым стоит вернуться.</p>
         </header>
+        <section class="panel cloud-panel" aria-labelledby="cloudTitle">
+          <h2 id="cloudTitle" class="section-title">Аккаунт и синхронизация</h2>
+          <p class="panel-note">Сохраняй прогресс в аккаунте для других устройств.</p>
+          <form id="cloudLoginForm">
+            <label for="cloudEmail">Электронная почта</label>
+            <input id="cloudEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+            <button type="submit" class="primary-button">Получить ссылку для входа</button>
+          </form>
+          <button type="button" class="secondary-button cloud-google" id="cloudGoogle">Войти через Google</button>
+          <div id="cloudControls" hidden>
+            <p id="cloudAccount"></p>
+            <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
+            <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
+            <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
+          </div>
+          <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
+        </section>
         <section id="progressPanel" class="panel progress-panel" tabindex="-1" aria-labelledby="progressTitle">
           <h2 id="progressTitle" class="section-title">Статистика</h2>
           <dl class="stats">

@@ -190,7 +190,7 @@
   }
 
   function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
+    try { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent('csca-progress-saved', { detail: key })); }
     catch { /* The current session stays usable if storage is unavailable. */ }
   }
 
