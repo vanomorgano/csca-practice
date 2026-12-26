@@ -43,7 +43,7 @@ function harness({ revision = 1, baseline = 1, sockets = false, signedOut = fals
     fetch: async (url, opts={}) => {
       requests.push({url,method:opts.method || 'GET',body:opts.body});
       let result;
-      if (!opts.method) result = row ? [row] : [];
+      if (!opts.method) result = row ? [url.includes('select=revision&') ? {revision:row.revision} : row] : [];
       else if (opts.method === 'PATCH') {
         if (!row || !url.includes('revision=eq.' + row.revision)) result = [];
         else { row = JSON.parse(opts.body); result = [row]; }
@@ -318,11 +318,84 @@ test('background network failures do not start recurring retries', async () => {
 });
 
 test('legacy cloud notes are not copied from the device into a new revision', async () => {
-  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const h=harness();
   h.row.data.values.cscaQuestionNotes=JSON.stringify({old:'legacy'});
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.get('cscaCloudBaselineV1').safeFastWrite,false);
   h.put('cscaQuestionNotes',{new:'private'});
   h.put('cscaStats',{done:29});
   h.events.online(); await settle();
   assert.equal(h.row.data.values.cscaQuestionNotes,JSON.stringify({old:'legacy'}));
   assert.equal(h.get('cscaQuestionNotes').new,'private');
+});
+
+test('unchanged progress requests only the revision', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const before=h.requests.length;
+  h.events.online(); await settle();
+  const requests=h.requests.slice(before);
+  assert.equal(requests.length,1);
+  assert.match(requests[0].url,/select=revision&/);
+  assert.equal(requests[0].method,'GET');
+});
+
+test('a local change uses a guarded write without downloading the full copy', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.get('cscaCloudBaselineV1').safeFastWrite,true);
+  const before=h.requests.length, revision=h.row.revision;
+  h.put('cscaStats',{done:28});
+  h.events['csca-progress-saved']({detail:'cscaStats'});
+  h.timers.findLast(t=>t.delay===1000&&!t.cancelled)();
+  await settle();
+  const requests=h.requests.slice(before);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].method,'PATCH');
+  assert.match(requests[0].url,new RegExp('revision=eq.'+revision));
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,28);
+});
+
+test('a competing write falls back to conflict handling without overwriting', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const revision=h.row.revision;
+  h.row={revision:revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaStats:JSON.stringify({done:31})}}};
+  h.put('cscaStats',{done:28});
+  const before=h.requests.length;
+  h.events.online(); await settle();
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,31);
+  assert.equal(h.get('cscaStats').done,28);
+  assert.ok(h.requests.slice(before).some(r=>r.method==='PATCH'));
+  assert.ok(h.requests.slice(before).some(r=>r.url.includes('select=revision,data')));
+  assert.match(h.element('cloudStatus').textContent,/изменения/);
+});
+
+test('training suspends notifications but still saves answers and reconnects on exit', async () => {
+  const h=harness({sockets:true}); await h.events.DOMContentLoaded(); await settle();
+  const ws=h.connections[0]; ws.open();
+  ws.receive({topic:ws.sent[0].topic,event:'phx_reply',ref:'1',payload:{status:'ok'}});
+  await settle();
+  let training=true;
+  h.ctx.document.querySelector=selector=>training && selector.includes('#practiceView') ? {} : null;
+  h.events['csca-view-active']();
+  assert.equal(ws.readyState,3);
+  assert.ok(h.intervals[0].cancelled);
+  h.put('cscaStats',{done:30});
+  h.events['csca-progress-saved']({detail:'cscaStats'});
+  h.timers.findLast(t=>t.delay===1000&&!t.cancelled)();
+  await settle();
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,30);
+  assert.equal(h.connections.length,1);
+  training=false;
+  h.events['csca-view-idle'](); await settle();
+  assert.equal(h.connections.length,2);
+});
+
+test('unknown cloud fields survive a full upload and disable the fast path', async () => {
+  const h=harness();
+  h.row.data.values.futureField=JSON.stringify({value:42});
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.get('cscaCloudBaselineV1').safeFastWrite,false);
+  h.put('cscaStats',{done:32});
+  h.events.online(); await settle();
+  assert.equal(h.row.data.values.futureField,JSON.stringify({value:42}));
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,32);
 });

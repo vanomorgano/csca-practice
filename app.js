@@ -439,6 +439,7 @@
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
     byId('practiceView').hidden = true;
     byId('englishView').hidden = false;
+    window.dispatchEvent(new CustomEvent('csca-view-active'));
     byId('appNav').hidden = true;
     byId('statsBtn').hidden = true;
     document.querySelector('.shell').classList.remove('is-practice');
@@ -851,6 +852,7 @@
     byId('appNav').hidden = true;
     byId('statsBtn').hidden = true;
     byId('practiceView').hidden = false;
+    window.dispatchEvent(new CustomEvent('csca-view-active'));
     byId('quiz').hidden = false;
     byId('result').hidden = true;
     byId('examClock').hidden = !active.timed;
@@ -997,7 +999,7 @@
     }
     const latest = readSavedSession();
     if (latest && (session.modeKey ? latest.modeKey === session.modeKey : latest.startedAt === session.startedAt)) save(sessionKey, null);
-    paintResumeSession();
+    if (!byId('homeTab').hidden) paintResumeSession();
   }
 
   function paintResumeSession() {
@@ -1446,7 +1448,7 @@
     }
     save(reviewKey, reviewSchedule);
     save(mistakesKey, Array.from(mistakes));
-    paintReviewQueue();
+    if (!byId('profileTab').hidden) paintReviewQueue();
   }
 
   function clearDeferred(item) {
@@ -1892,13 +1894,19 @@
     byId('wrongCount').textContent = lists.current.length + lists.archived.length;
     byId('favoriteCount').textContent = favorites.size + formulaFavorites.size;
     byId('historyCount').textContent = examHistory.length;
-    paintResumeSession();
-    paintWeeklyProgress();
-    paintTopicHeatmap();
-    paintTopicStats();
-    paintWeakSpotsButton();
-    paintReviewQueue();
-    paintDailyPlan();
+    // Rebuild the larger sections only when they are actually visible.
+    // Opening a tab calls paintStats again after making it visible.
+    if (!byId('homeTab').hidden) {
+      paintResumeSession();
+      paintDailyPlan();
+    }
+    if (!byId('profileTab').hidden) {
+      paintWeeklyProgress();
+      paintTopicHeatmap();
+      paintTopicStats();
+      paintWeakSpotsButton();
+      paintReviewQueue();
+    }
   }
 
   function getTopicProgress(group) {
@@ -2584,9 +2592,9 @@
     wordReview = readWordReview();
     paintStats();
     paintDeferred();
-    paintFavorites();
-    paintHistory();
+    // The closed dialogs are rebuilt when opened.
     paintWordHome();
+    if (!byId('referenceTab').hidden) renderReference();
   });
   document.addEventListener('close', () => window.dispatchEvent(new CustomEvent('csca-view-idle')), true);
 
@@ -2603,8 +2611,6 @@
   renderCustomTopics();
   paintStats();
   paintDeferred();
-  paintFavorites();
-  paintHistory();
   paintWordHome();
   drawHeroGraph();
   setupOfflineMode();

@@ -123,23 +123,33 @@
     if (!read(sessionKey) && previousOwner) parkLocal(previousOwner);
   } catch { /* Keep the original data if browser storage is unavailable. */ }
 
-  let auth = read(sessionKey), busy = false, timer, lastCheck = 0, queuedCheck = false;
+  let auth = read(sessionKey), busy = false, timer, queuedCheck = false;
   let retryTimer = null, retryAttempt = 0, nextRetryAt = 0;
   let socket = null, heartbeat = null, reconnect = null, joinTimeout = null;
-  let connectionGeneration = 0, reconnectAttempt = 0, deferredRemote = false;
+  let connectionGeneration = 0, reconnectAttempt = 0, deferredRemote = false, notifiedRevision = 0;
+  let trainingSuspended = false;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
-  function status(message) { if (byId('cloudStatus')) byId('cloudStatus').textContent = message; }
+  function status(message) {
+    const element = byId('cloudStatus');
+    if (element && element.textContent !== message) element.textContent = message;
+  }
+  function setText(element, value) {
+    if (element && element.textContent !== value) element.textContent = value;
+  }
+  function setFlag(element, property, value) {
+    if (element && element[property] !== value) element[property] = value;
+  }
   function paint() {
     if (!byId('cloudLoginForm')) return;
-    byId('cloudEmailOption').hidden = Boolean(auth);
-    byId('cloudControls').hidden = !auth;
-    byId('cloudGoogle').hidden = Boolean(auth);
-    byId('cloudAccount').textContent = auth?.user?.email || 'Вход выполнен';
-    if (!auth) byId('cloudRetry').hidden = true;
+    setFlag(byId('cloudEmailOption'), 'hidden', Boolean(auth));
+    setFlag(byId('cloudControls'), 'hidden', !auth);
+    setFlag(byId('cloudGoogle'), 'hidden', Boolean(auth));
+    setText(byId('cloudAccount'), auth?.user?.email || 'Вход выполнен');
+    if (!auth) setFlag(byId('cloudRetry'), 'hidden', true);
     const owner = read(ownerKey) || read(baselineKey)?.user;
-    byId('cloudUpload').disabled = Boolean(auth && owner && owner !== auth.user?.id);
-    if (byId('cloudRestore')) byId('cloudRestore').hidden = !auth || !vaultEntries(auth.user.id).some(entry => !entry.restored);
+    setFlag(byId('cloudUpload'), 'disabled', Boolean(auth && owner && owner !== auth.user?.id));
+    setFlag(byId('cloudRestore'), 'hidden', !auth || !vaultEntries(auth.user.id).some(entry => !entry.restored));
   }
   async function digest(data, sharedOnly = false) {
     const included = sharedOnly ? keys.filter(key => !deviceKeys.has(key)) : keys;
@@ -226,6 +236,59 @@
     ensureAccount(user);
     return { row: rows[0] || null, access, user };
   }
+  const canWriteWithoutFullCopy = data => Boolean(data?.values) &&
+    Object.keys(data.values).every(key => keys.includes(key)) &&
+    [...deviceKeys].every(key => data.values[key] == null);
+  function cloudCopy(data, previous = null) {
+    const result = { format: 1, values: { ...previous?.values, ...data.values } };
+    for (const key of deviceKeys) result.values[key] = previous?.values?.[key] ?? null;
+    return result;
+  }
+  function rememberBaseline(baseline) {
+    const latest = read(baselineKey);
+    // Another tab may already have acknowledged a newer revision.
+    if (latest?.user === baseline.user && latest.revision > baseline.revision) return;
+    write(baselineKey, baseline);
+    write(ownerKey, baseline.user);
+    if (notifiedRevision <= baseline.revision) deferredRemote = false;
+  }
+  // Most checks need only a revision number. If the last cloud copy contained
+  // no device-only values, an unchanged revision also allows a guarded write
+  // without downloading the entire copy first.
+  async function fastCheck() {
+    const user = auth?.user?.id, base = read(baselineKey);
+    const owner = read(ownerKey) || base?.user;
+    if (!user || base?.user !== user || owner !== user ||
+        !Number.isSafeInteger(base.revision) || !base.sharedHash) return false;
+    const data = snapshot();
+    const sharedHash = await digest(data, true);
+    ensureAccount(user);
+    if (sharedHash === base.sharedHash) {
+      const access = await token();
+      const rows = await request('/rest/v1/csca_progress?select=revision&user_id=eq.' + encodeURIComponent(user), {}, access);
+      ensureAccount(user);
+      if (rows[0]?.revision !== base.revision) return false;
+      deferredRemote = notifiedRevision > base.revision;
+      status('Прогресс синхронизирован.');
+      return true;
+    }
+    if (!base.safeFastWrite) return false;
+    const hash = await digest(data);
+    const access = await token();
+    ensureAccount(user);
+    const revision = base.revision + 1;
+    const result = await request('/rest/v1/csca_progress?revision=eq.' + base.revision +
+      '&user_id=eq.' + encodeURIComponent(user) + '&select=revision', {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ revision, data: cloudCopy(data) })
+    }, access);
+    ensureAccount(user);
+    // A competing write won. Fall back to the full conflict resolution path.
+    if (!result?.length) return false;
+    rememberBaseline({ user, revision, hash, sharedHash, safeFastWrite: true });
+    status('Прогресс сохранён в облаке.');
+    return true;
+  }
   function ensureAccount(user) {
     if (!user || auth?.user?.id !== user || read(sessionKey)?.user?.id !== user) {
       throw new Error('Аккаунт изменился. Повтори действие.');
@@ -239,8 +302,11 @@
         const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
       }) || ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
   }
+  function trainingOpen() {
+    return Boolean(document.querySelector('#practiceView:not([hidden]), #englishView:not([hidden])'));
+  }
   function safeToApply() {
-    return !document.querySelector('#practiceView:not([hidden]), #englishView:not([hidden]), dialog[open]') &&
+    return !trainingOpen() && !document.querySelector('dialog[open]') &&
       !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   }
   async function stageDownload(data, row, accessHash, user, automatic = false, expectedShared = '') {
@@ -258,7 +324,8 @@
     const sharedHash = await digest(row.data, true);
     ensureAccount(user);
     if (automatic && !safeToApply()) { deferredRemote = true; return; }
-    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash };
+    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash,
+      safeFastWrite: canWriteWithoutFullCopy(row.data) };
     if (automatic) {
       // A user may have answered while the network or hash calculation was in flight.
       const currentHash = await digest(snapshot(), true);
@@ -354,8 +421,8 @@
         const cloudSharedHash = await digest(row.data, true);
         ensureAccount(user);
         if (hash === cloudHash || sharedHash === cloudSharedHash) {
-          write(baselineKey, { user, revision: row.revision, hash, sharedHash });
-          write(ownerKey, user);
+          rememberBaseline({ user, revision: row.revision, hash, sharedHash,
+            safeFastWrite: canWriteWithoutFullCopy(row.data) });
           status('Прогресс синхронизирован.'); return;
         }
         if (!hasProgress(data)) return stageDownload(row.data, row, cloudHash, user, true, sharedHash);
@@ -366,7 +433,8 @@
         if (row && valid(row.data)) {
           const cloudSharedHash = await digest(row.data, true);
           if (sharedHash === cloudSharedHash) {
-            write(baselineKey, { user, revision: row.revision, hash, sharedHash });
+            rememberBaseline({ user, revision: row.revision, hash, sharedHash,
+              safeFastWrite: canWriteWithoutFullCopy(row.data) });
             status('Прогресс синхронизирован.'); return;
           }
           if (hash === base.hash || (base.sharedHash && sharedHash === base.sharedHash)) {
@@ -384,16 +452,14 @@
     const revision = (row?.revision || 0) + 1;
     // Device-only data must never be newly uploaded. Preserve any legacy cloud
     // values until the user explicitly chooses to replace them.
-    const cloudData = { format: 1, values: { ...data.values } };
-    for (const key of deviceKeys) cloudData.values[key] = row?.data?.values?.[key] ?? null;
+    const cloudData = cloudCopy(data, row?.data);
     const body = JSON.stringify(row ? { revision, data: cloudData } : { user_id: user, revision, data: cloudData });
     const result = row
       ? await request('/rest/v1/csca_progress?revision=eq.' + row.revision + '&user_id=eq.' + encodeURIComponent(user), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body }, access)
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
     ensureAccount(user);
-    write(baselineKey, { user, revision, hash, sharedHash });
-    write(ownerKey, user);
+    rememberBaseline({ user, revision, hash, sharedHash, safeFastWrite: canWriteWithoutFullCopy(cloudData) });
     status('Прогресс сохранён в облаке.');
   }
   async function check(force = false) {
@@ -402,8 +468,7 @@
     else if (Date.now() < nextRetryAt) return;
     if (!navigator.onLine) { status('Нет сети. Прогресс сохранён на устройстве и отправится после подключения.'); return; }
     if (busy) { queuedCheck = true; return; }
-    lastCheck = Date.now();
-    await guarded(() => upload(false));
+    await guarded(async () => { if (!await fastCheck()) await upload(false); });
   }
   function schedule() {
     clearTimeout(timer);
@@ -428,6 +493,7 @@
   async function connectSocket() {
     if (!auth || !configured() || !navigator.onLine || document.visibilityState === 'hidden' ||
         socket || typeof WebSocket === 'undefined') return;
+    if (trainingOpen()) { trainingSuspended = true; return; }
     const user = auth.user.id;
     const generation = ++connectionGeneration;
     try {
@@ -492,8 +558,10 @@
           const revision = message.payload?.payload?.revision;
           const base = read(baselineKey);
           if (Number.isSafeInteger(revision) && (base?.user !== user || revision > base.revision)) {
+            notifiedRevision = Math.max(notifiedRevision, revision);
             deferredRemote = true;
-            check();
+            if (safeToApply()) check();
+            else status('В облаке новый прогресс. Он загрузится после выхода из тренировки.');
           }
         } else if (message.event === 'phx_error' || message.event === 'phx_close') failed();
       };
@@ -623,8 +691,15 @@
   window.addEventListener('csca-progress-saved', event => {
     if (keys.includes(event.detail) && !deviceKeys.has(event.detail) && auth) schedule();
   });
+  window.addEventListener('csca-view-active', () => {
+    trainingSuspended = true;
+    stopSocket();
+  });
   window.addEventListener('csca-view-idle', () => {
-    if (deferredRemote && auth) check();
+    if (trainingSuspended && !trainingOpen()) {
+      trainingSuspended = false;
+      if (auth) { check(); connectSocket(); }
+    } else if (deferredRemote && auth && safeToApply()) check();
   });
   window.addEventListener('online', () => { check(true); connectSocket(); });
   window.addEventListener('offline', stopSocket);

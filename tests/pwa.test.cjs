@@ -150,15 +150,15 @@ test('worker installs a complete offline shell and retains earlier releases on a
   assert.equal(h.state.skipped, true);
   await h.lifecycle('activate');
   assert.equal(h.state.claimed, true);
-  assert.deepEqual([...h.buckets.keys()].sort(), ['csca-math-v39', 'csca-math-v40', 'csca-math-v50', 'unrelated'].sort());
+  assert.deepEqual([...h.buckets.keys()].sort(), ['csca-math-v39', 'csca-math-v40', 'csca-math-v51', 'unrelated'].sort());
   h.setNetwork(async () => { throw new Error('offline'); });
   const home = await h.fetch(scope, 'navigate');
-  assert.match(await home.text(), /app\.js\?v=50/);
-  assert.equal((await h.fetch(scope + 'app.js?v=50')).status, 200);
+  assert.match(await home.text(), /app\.js\?v=51/);
+  assert.equal((await h.fetch(scope + 'app.js?v=51')).status, 200);
   assert.equal((await h.fetch(scope + 'icons/maskable-512.png')).status, 200);
   assert.equal(await h.fetch('https://example.com/app.js'), undefined);
   assert.equal(await h.fetch('https://vanomorgano.github.io/other/app.js'), undefined);
-  assert.equal(await h.fetch(scope + 'app.js?v=50', 'cors', 'POST'), undefined);
+  assert.equal(await h.fetch(scope + 'app.js?v=51', 'cors', 'POST'), undefined);
 });
 
 test('failed or stale deployments do not activate or replace the previous shell', async () => {
@@ -168,7 +168,7 @@ test('failed or stale deployments do not activate or replace the previous shell'
   await assert.rejects(h.lifecycle('install'), /does not match/);
   assert.equal(h.state.skipped, false);
   assert.equal(h.buckets.has('csca-math-v40'), true);
-  assert.equal(h.buckets.has('csca-math-v50'), false);
+  assert.equal(h.buckets.has('csca-math-v51'), false);
   const missing = workerHarness();
   missing.setNetwork(async () => new Response('missing', { status: 404 }));
   await assert.rejects(missing.lifecycle('install'), /precache failed/);
@@ -178,10 +178,10 @@ test('failed or stale deployments do not activate or replace the previous shell'
 test('a newer online page cannot poison the current offline shell', async () => {
   const h = workerHarness();
   await h.lifecycle('install');
-  h.setNetwork(async () => new Response(html.replaceAll('?v=50', '?v=51'), { headers: { 'Content-Type': 'text/html' } }));
-  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=51/);
+  h.setNetwork(async () => new Response(html.replaceAll('?v=51', '?v=52'), { headers: { 'Content-Type': 'text/html' } }));
+  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=52/);
   h.setNetwork(async () => { throw new Error('offline'); });
-  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=50/);
+  assert.match(await (await h.fetch(scope, 'navigate')).text(), /app\.js\?v=51/);
 });
 
 test('open older pages can still load their versioned assets', async () => {
