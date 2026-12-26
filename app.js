@@ -149,10 +149,16 @@
     const minutes = Math.floor(seconds / 60);
     return minutes ? minutes + ' мин ' + String(seconds % 60).padStart(2, '0') + ' с' : seconds + ' с';
   }
-  const storedDailyStats = load(dailyStatsKey);
-  const dailyStats = storedDailyStats && typeof storedDailyStats === 'object' && !Array.isArray(storedDailyStats)
-    ? Object.fromEntries(Object.entries(storedDailyStats).filter(([, value]) => value && Number.isSafeInteger(value.done) && value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0).map(([date, value]) => [date, { done: value.done, correct: Math.min(value.done, value.correct) }]))
-    : {};
+  function readDailyStats() {
+    const stored = load(dailyStatsKey);
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+    return Object.fromEntries(Object.entries(stored).filter(([date, value]) =>
+      window.CSCADailyPlan.dayNumber(date) !== null && value && Number.isSafeInteger(value.done) &&
+      value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0
+    ).map(([date, value]) => [date.split('-').map(Number).join('-'),
+      { done: value.done, correct: Math.min(value.done, value.correct) }]));
+  }
+  const dailyStats = readDailyStats();
   const storedQuestionNotes = load(questionNotesKey);
   const questionNotes = storedQuestionNotes && typeof storedQuestionNotes === 'object' && !Array.isArray(storedQuestionNotes)
     ? Object.fromEntries(Object.entries(storedQuestionNotes).filter(([id, value]) => questionById.has(id) && typeof value === 'string').map(([id, value]) => [id, value.slice(0, 500)]))
@@ -2601,11 +2607,7 @@
     timing.all = cleanTiming(measured.all);
     timing.byTopic = Object.fromEntries(Object.entries(measured.byTopic || {})
       .filter(([id]) => topicLookup.has(id)).map(([id, value]) => [id, cleanTiming(value)]));
-    const days = load(dailyStatsKey) || {};
-    replaceObject(dailyStats, Object.fromEntries(Object.entries(days).filter(([date, value]) =>
-      /^\d{4}-\d{2}-\d{2}$/.test(date) && value && Number.isSafeInteger(value.done) &&
-      value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0
-    ).map(([date, value]) => [date, { done: value.done, correct: Math.min(value.done, value.correct) }])));
+    replaceObject(dailyStats, readDailyStats());
     const notes = load(questionNotesKey) || {};
     replaceObject(questionNotes, Object.fromEntries(Object.entries(notes)
       .filter(([id, value]) => questionById.has(id) && typeof value === 'string')

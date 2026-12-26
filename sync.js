@@ -432,19 +432,26 @@
         status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return;
       }
       if (row?.revision !== base.revision) {
+        let onlyCloudPlanChanged = false;
         if (row && valid(row.data)) {
           const cloudSharedHash = await digest(row.data, true);
+          ensureAccount(user);
           if (sharedHash === cloudSharedHash) {
             rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
               safeFastWrite: canWriteWithoutFullCopy(row.data) });
             status('Прогресс синхронизирован.'); return;
           }
           if (hash === base.hash || (base.sharedHash && sharedHash === base.sharedHash)) {
-            return stageDownload(row.data, row, await digest(row.data), user, true, sharedHash);
+            await stageDownload(row.data, row, await digest(row.data), user, true, sharedHash);
+            return { row, access, user };
           }
+          onlyCloudPlanChanged = cloudSharedHash === base.sharedHash;
         }
-        showMerge(false);
-        status('В облаке есть изменения. Выбери загрузку или сохранение вручную.'); return;
+        if (!onlyCloudPlanChanged) {
+          showMerge(false);
+          status('В облаке есть изменения. Выбери загрузку или сохранение вручную.');
+          return { row, access, user };
+        }
       }
       if (hash === base.hash || sharedHash === base.sharedHash) {
         if (!base.sharedHash) write(baselineKey, { ...base, sharedHash });
@@ -467,36 +474,36 @@
   function parsePlan(raw) {
     try { return JSON.parse(raw); } catch { return null; }
   }
-  async function syncDailyPlan() {
+  async function syncDailyPlan(latest = null) {
     const user = auth?.user?.id, plans = window.CSCADailyPlan;
     let base = read(baselineKey);
     if (!plans || !user || base?.user !== user || (read(ownerKey) || user) !== user) return;
+    if (latest && (latest.user !== user || !valid(latest.row?.data))) return;
     // Older versions kept plans on the device. Read the current copy once
     // before enabling the small, revision-checked writes used below.
-    if (!Object.prototype.hasOwnProperty.call(base, 'cloudDailyPlan')) {
+    if (!latest && !Object.prototype.hasOwnProperty.call(base, 'cloudDailyPlan')) {
       const { row } = await remote();
       if (!row || row.revision !== base.revision || !valid(row.data)) return;
       base = { ...base, cloudDailyPlan: cloudPlan(row.data), safeFastWrite: canWriteWithoutFullCopy(row.data) };
       rememberBaseline(base);
     }
-    const raw = localStorage.getItem(dailyPlanKey), cloudRaw = base.cloudDailyPlan;
+    const raw = localStorage.getItem(dailyPlanKey);
+    const cloudRaw = latest ? cloudPlan(latest.row.data) : base.cloudDailyPlan;
     if (raw === cloudRaw) { dailyPlanDeferred = false; return; }
     const local = parsePlan(raw), cloud = parsePlan(cloudRaw);
     // A device with an earlier local date must not replace a newer day's plan.
     if (plans.valid(local) && plans.valid(cloud) && plans.dayNumber(local.date) < plans.dayNumber(cloud.date)) return;
     const merged = plans.merge(local, cloud);
     if (!merged) return;
-    if (!safeToApply()) { dailyPlanDeferred = true; return; }
     const mergedRaw = JSON.stringify(merged);
     if (mergedRaw !== cloudRaw) {
       // The progress row is replaced as a whole by the API. Fetch it first
       // and use its revision so concurrent answers cannot be overwritten.
-      const { row, access } = await remote();
+      const { row, access } = latest || await remote();
       ensureAccount(user);
-      if (!row || row.revision !== base.revision || !valid(row.data)) return;
-      if (localStorage.getItem(dailyPlanKey) !== raw || !safeToApply()) {
-        dailyPlanDeferred = true; queuedCheck = true; return;
-      }
+      if (!row || !valid(row.data)) return;
+      if (!latest && row.revision !== base.revision) { queuedCheck = true; return; }
+      if (localStorage.getItem(dailyPlanKey) !== raw) { queuedCheck = true; return; }
       const revision = row.revision + 1;
       const data = { ...row.data, values: { ...row.data.values, [dailyPlanKey]: mergedRaw } };
       const result = await request('/rest/v1/csca_progress?revision=eq.' + row.revision +
@@ -505,13 +512,14 @@
       }, access);
       ensureAccount(user);
       if (!result?.length) { queuedCheck = true; return; }
-      rememberBaseline({ ...base, revision, cloudDailyPlan: mergedRaw, safeFastWrite: canWriteWithoutFullCopy(data) });
+      if (row.revision === base.revision) {
+        rememberBaseline({ ...base, revision, cloudDailyPlan: mergedRaw, safeFastWrite: canWriteWithoutFullCopy(data) });
+      }
     }
     ensureAccount(user);
     // Never replace a plan edited while the request was in flight.
-    if (localStorage.getItem(dailyPlanKey) !== raw || !safeToApply()) {
-      dailyPlanDeferred = true; queuedCheck = true; return;
-    }
+    if (localStorage.getItem(dailyPlanKey) !== raw) { queuedCheck = true; return; }
+    if (!safeToApply()) { dailyPlanDeferred = true; return; }
     dailyPlanDeferred = false;
     if (raw !== mergedRaw) {
       localStorage.setItem(dailyPlanKey, mergedRaw);
@@ -525,8 +533,8 @@
     if (!navigator.onLine) { status('Нет сети. Прогресс сохранён на устройстве и отправится после подключения.'); return; }
     if (busy) { queuedCheck = true; return; }
     await guarded(async () => {
-      if (!await fastCheck()) await upload(false);
-      await syncDailyPlan();
+      const latest = await fastCheck() ? null : await upload(false);
+      await syncDailyPlan(latest);
     });
   }
   function schedule() {

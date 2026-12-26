@@ -35,7 +35,13 @@ function harness({ revision = 1, baseline = 1, sockets = false, signedOut = fals
     document: { visibilityState:'visible', querySelector:() => null, getElementById:element, addEventListener(type,fn) { events[type] = fn; }, dispatchEvent(event) { emitted.push(event.type); events[event.type]?.(event); } },
     localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
     navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search, assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
-    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, AbortController, btoa,
+    history:{replaceState(){}}, crypto:{
+      getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+      subtle:{digest:async (algorithm, bytes) => {
+        assert.equal(algorithm,'SHA-256');
+        return Uint8Array.from(createHash('sha256').update(bytes).digest()).buffer;
+      }}
+    }, TextEncoder, URL, URLSearchParams, Date, AbortController, btoa,
     CustomEvent: class { constructor(type, options={}) { this.type=type; this.detail=options.detail; } },
     confirm:() => true,
     setTimeout:(fn,delay) => { fn.delay=delay; timers.push(fn); return timers.length; },
@@ -230,6 +236,41 @@ test('fast answer writes preserve the synchronized daily plan', async () => {
   assert.equal(h.requests.slice(before).filter(r=>r.method==='PATCH').length,1);
   assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review']);
   assert.equal(JSON.parse(h.row.data.values.cscaStats).done,42);
+});
+
+test('a remote plan-only change does not block a pending local answer', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  h.row={revision:h.row.revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaDailyPlan:JSON.stringify(plan(['review']))}}};
+  h.put('cscaStats',{done:4});
+  await h.events.online(); await settle();
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,4);
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review']);
+});
+
+test('independent answers stay intact while daily completions still sync', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  const base=h.get('cscaCloudBaselineV1').revision;
+  h.row={revision:base+1,data:{...h.row.data,values:{...h.row.data.values,
+    cscaStats:JSON.stringify({done:31}),cscaDailyPlan:JSON.stringify(plan(['focus']))}}};
+  h.put('cscaStats',{done:4});
+  h.put('cscaDailyPlan',plan(['review']));
+  await h.events.online(); await settle();
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review','focus']);
+  assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review','focus']);
+  assert.equal(h.get('cscaStats').done,4);
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,31);
+  assert.equal(h.get('cscaCloudBaselineV1').revision,base);
+  assert.match(h.element('cloudStatus').textContent,/изменения/);
+});
+
+test('a completed plan task uploads while the results screen is still open', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  h.ctx.document.querySelector=selector=>selector.includes('#practiceView') ? {} : null;
+  h.events['csca-view-active']();
+  h.put('cscaDailyPlan',plan(['review']));
+  await h.events.online(); await settle();
+  assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review']);
+  assert.equal(h.emitted.filter(event=>event==='csca-daily-plan-applied').length,0);
 });
 
 test('a concurrent daily-plan write retries and keeps both completions', async () => {
