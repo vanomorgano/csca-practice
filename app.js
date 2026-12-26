@@ -5,6 +5,7 @@
   const byId = id => document.getElementById(id);
   const questionById = new Map(questions.map(item => [item.id, item]));
   const pastPapers = window.CSCAPastPapers;
+  const sessionTitles = new Map(pastPapers.sessions.map(session => [session.id, session.title]));
   const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
   const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
   const officialMathSample = 'https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf';
@@ -641,7 +642,6 @@
   }
 
   function setupPastPapers() {
-    const sessionFilter = byId('pastPaperSession');
     const topicFilter = byId('pastPaperTopic');
     const option = (value, label) => {
       const element = create('option', '', label);
@@ -649,56 +649,75 @@
       return element;
     };
     const indexedTopics = new Set(pastPapers.sessions.flatMap(session => Object.keys(session.topics)));
-    sessionFilter.append(option('', 'Все сессии'), ...pastPapers.sessions.map(session => option(session.id, session.title)));
     topicFilter.append(option('', 'Все темы'), ...[...topicLookup.values()]
       .filter(topic => indexedTopics.has(topic.id)).map(topic => option(topic.id, topic.translation)));
     const total = pastPapers.sessions.reduce((sum, session) =>
       sum + Object.values(session.topics).reduce((count, items) => count + items.length, 0), 0);
     byId('pastPaperTotal').textContent = '· ' + total;
-    sessionFilter.addEventListener('change', renderPastPapers);
     topicFilter.addEventListener('change', renderPastPapers);
     renderPastPapers();
   }
 
   function renderPastPapers() {
-    const sessionFilter = byId('pastPaperSession').value;
     const topicFilter = byId('pastPaperTopic').value;
     const results = [];
     let count = 0;
-    for (const session of pastPapers.sessions) {
-      if (sessionFilter && session.id !== sessionFilter) continue;
-      const group = create('section');
-      group.append(create('h3', '', session.title));
-      group.append(create('p', 'panel-note', session.id === 'nov-2026' ?
-        'Bird Told Me So · открытые фрагменты варианта, восстановленного по памяти' :
-        'CSCA Math Exam · происхождение варианта не подтверждено организатором'));
-      let hasMatches = false;
-      for (const topic of topicLookup.values()) {
-        const numbers = session.topics[topic.id];
-        if (!numbers || (topicFilter && topic.id !== topicFilter)) continue;
-        hasMatches = true;
-        count += numbers.length;
-        const links = create('div', 'official-sample-links');
-        links.append(create('strong', '', topic.translation));
-        for (const number of numbers) {
-          const link = create('a', '', '№ ' + number + ' ↗');
-          link.href = pastPapers.questionUrl(session.id, number);
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.setAttribute('aria-label', session.title + ' · ' + topic.translation + ' · задание ' + number);
-          links.append(link);
-        }
-        group.append(links);
+    for (const topic of topicLookup.values()) {
+      if (topicFilter && topic.id !== topicFilter) continue;
+      const entries = pastPapers.sessions.flatMap(session => (session.topics[topic.id] || []).map(number => ({ session, number })));
+      if (!entries.length) continue;
+      count += entries.length;
+
+      const group = create('section', 'past-paper-topic');
+      const heading = create('div', 'past-paper-topic-heading');
+      heading.append(create('h3', '', topic.translation));
+      heading.append(create('span', 'past-paper-topic-count', entries.length + ' ' +
+        russianCount(entries.length, 'материал', 'материала', 'материалов')));
+      group.append(heading);
+
+      const playable = entries.map(({ session, number }) => questionById.get('past-' + session.id + '-' + number)).filter(Boolean);
+      if (playable.length) {
+        const solve = create('button', 'primary-button past-paper-solve',
+          'Решить ' + playable.length + ' ' + russianCount(playable.length, 'карточку', 'карточки', 'карточек'));
+        solve.type = 'button';
+        solve.setAttribute('aria-label', topic.translation + ' · решить карточки из прошлых сессий');
+        solve.addEventListener('click', () => start(playable, 'Задания прошлых сессий · ' + topic.translation, false, 'practice'));
+        group.append(solve);
       }
-      if (hasMatches) results.push(group);
+
+      const sourcePages = new Map();
+      for (const { session, number } of entries) {
+        const url = pastPapers.questionUrl(session.id, number);
+        const parsed = new URL(url);
+        const pageNumber = parsed.pathname.match(/-p(\d+)\.html$/)?.[1] || '';
+        const pageKey = session.id + ':' + (pageNumber || 'all');
+        if (!sourcePages.has(pageKey)) {
+          sourcePages.set(pageKey, {
+            title: session.title + (pageNumber ? ' · страница ' + pageNumber : ''),
+            url
+          });
+        }
+      }
+      const sources = create('details', 'past-paper-sources');
+      sources.append(create('summary', '', 'Открыть материалы источников'));
+      const links = create('div', 'past-paper-source-links');
+      for (const source of sourcePages.values()) {
+        const link = create('a', '', source.title + ' ↗');
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        links.append(link);
+      }
+      sources.append(links);
+      group.append(sources);
+      results.push(group);
     }
     byId('pastPaperResults').replaceChildren(...results);
     byId('pastPaperCount').textContent = count ?
-      count + ' ' + russianCount(count, 'задание', 'задания', 'заданий') : 'В этой сессии нет заданий по выбранной теме.';
+      count + ' ' + russianCount(count, 'материал', 'материала', 'материалов') : 'По этой теме материалов пока нет.';
   }
 
   function openPastPaperTopic(topicId) {
-    byId('pastPaperSession').value = '';
     byId('pastPaperTopic').value = topicId;
     renderPastPapers();
     const panel = byId('pastPapers');
@@ -1492,6 +1511,17 @@
   function updatePromptText(item = active?.deck[active.index]) {
     if (!item) return;
     renderMathText(byId('prompt'), getPrompt(item));
+    const source = byId('questionSource');
+    source.hidden = !item.source;
+    source.replaceChildren();
+    if (item.source) {
+      const { session, number } = item.source;
+      const link = create('a', '', sessionTitles.get(session) + ' · № ' + number + ' ↗');
+      link.href = pastPapers.questionUrl(session, number);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      source.append('По сторонней публикации · ', link);
+    }
     byId('promptLanguage').textContent = promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
     byId('translateBtn').textContent = promptLanguage === 'en' ? 'Перевести на русский' : 'Показать на английском';
     byId('translateBtn').setAttribute('aria-label', byId('translateBtn').textContent);

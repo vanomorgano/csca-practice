@@ -1629,7 +1629,7 @@
   const topicLookup = new Map(modules.flatMap(module =>
     module.groups.map(group => [group.id, { ...group, module: module.id }])
   ));
-  const questions = Object.entries(families).flatMap(([sourceGroup, lessons]) =>
+  const generatedQuestions = Object.entries(families).flatMap(([sourceGroup, lessons]) =>
     lessons.flatMap((family, index) => Array.from({ length: 10 }, (_, variant) => {
       const topicId = topicByLesson[family.title];
       const topic = topicLookup.get(topicId);
@@ -1650,6 +1650,12 @@
       };
     }))
   );
+  const sessionQuestions = (window.CSCASessionQuestions || []).map(question => {
+    const topic = topicLookup.get(question.group);
+    if (!topic) throw new Error('Не найдена тема для задания: ' + question.id);
+    return { ...question, module: topic.module };
+  });
+  const questions = [...generatedQuestions, ...sessionQuestions];
 
   function shuffleWith(items, random) {
     const result = items.slice();
@@ -1672,7 +1678,7 @@
 
       for (const group of groups) {
         const count = perGroup + (remainder-- > 0 ? 1 : 0);
-        const pool = questions.filter(item => item.module === module.id && item.group === group.id);
+        const pool = generatedQuestions.filter(item => item.module === module.id && item.group === group.id);
         if (pool.length < count) throw new Error('Недостаточно вопросов для пробника: ' + group.title);
         deck.push(...shuffleWith(pool, random).slice(0, count));
       }

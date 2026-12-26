@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  // Only bibliographic metadata is stored. The numbered links open the source.
+  // Bibliographic metadata locates source material while the archive presents it by topic.
   const sessions = [
     { id: 'dec-2025', title: 'Декабрь 2025', topics: {
       'sets': [1, 2],

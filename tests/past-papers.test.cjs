@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const appSource = fs.readFileSync(require.resolve('../app.js'), 'utf8');
+const htmlSource = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 
 const context = { window: {} };
 for (const filename of ['questions.js', 'past-papers.js']) {
@@ -49,4 +51,13 @@ test('all inspected source numbers have an explicit outcome', () => {
       assert.equal(outcomes.filter(Boolean).length, 1, key);
     }
   }
+});
+
+test('the archive is grouped by topic without visible numbered links or the provenance banner', () => {
+  assert.doesNotMatch(htmlSource, /id="pastPaperSession"/);
+  assert.doesNotMatch(appSource, /происхождение варианта не подтверждено организатором/);
+  assert.doesNotMatch(appSource, /item \? 'Источник ↗' : '№ ' \+ number/);
+  assert.doesNotMatch(appSource, /Решить № /);
+  assert.match(appSource, /past-paper-topic/);
+  assert.match(appSource, /past-paper-source-links/);
 });

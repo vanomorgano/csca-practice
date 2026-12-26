@@ -11,16 +11,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=54">
-  <link rel="stylesheet" href="style.css?v=54">
+  <link rel="manifest" href="manifest.json?v=56">
+  <link rel="stylesheet" href="style.css?v=56">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=54"></script>
-  <script defer src="vocabulary.js?v=54"></script>
-  <script defer src="sync-config.js?v=54"></script>
-  <script defer src="daily-plan.js?v=54"></script>
-  <script defer src="past-papers.js?v=54"></script>
-  <script defer src="sync.js?v=54"></script>
-  <script defer src="app.js?v=54"></script>
+  <script defer src="session-questions.js?v=56"></script>
+  <script defer src="questions.js?v=56"></script>
+  <script defer src="vocabulary.js?v=56"></script>
+  <script defer src="sync-config.js?v=56"></script>
+  <script defer src="daily-plan.js?v=56"></script>
+  <script defer src="past-papers.js?v=56"></script>
+  <script defer src="sync.js?v=56"></script>
+  <script defer src="app.js?v=56"></script>
 </head>
 <body>
   <div class="shell">
@@ -130,7 +131,7 @@
         </header>
         <div class="subject-card">
           <span class="subject-icon" aria-hidden="true">∑</span>
-          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">890</span> заданий</small></span>
+          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">938</span> заданий</small></span>
           <span class="subject-pill">CSCA</span>
         </div>
         <section class="panel official-sample-panel" aria-labelledby="officialSampleTitle">
@@ -144,9 +145,8 @@
         <section class="panel official-sample-panel" aria-labelledby="pastPapersTitle">
           <details id="pastPapers">
             <summary><strong id="pastPapersTitle">Задания прошлых сессий</strong> <span id="pastPaperTotal"></span></summary>
-            <p class="panel-note">Англоязычные номера из сторонних публикаций. Ссылки открывают условия у источника.</p>
+            <p class="panel-note">Карточки можно решить в тренажёре. Ссылки на остальные материалы собраны внутри каждой темы.</p>
             <div class="past-paper-filters">
-              <label>Сессия <select id="pastPaperSession" class="reference-topic-filter"></select></label>
               <label>Тема <select id="pastPaperTopic" class="reference-topic-filter"></select></label>
             </div>
             <p class="panel-note" id="pastPaperCount" role="status"></p>
@@ -311,6 +311,7 @@
             </p>
           </div>
           <h1 id="prompt" tabindex="-1"></h1>
+          <p id="questionSource" class="panel-note" hidden></p>
           <div class="prompt-tools">
             <span class="prompt-language" id="promptLanguage">Вопрос на английском</span>
             <div class="prompt-actions">
