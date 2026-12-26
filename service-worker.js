@@ -1,19 +1,20 @@
 'use strict';
 
 const CACHE_PREFIX = 'csca-math-';
-const VERSION = 53;
+const VERSION = 54;
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=53',
-  './questions.js?v=53',
-  './vocabulary.js?v=53',
-  './app.js?v=53',
-  './sync-config.js?v=53',
-  './daily-plan.js?v=53',
-  './sync.js?v=53',
-  './manifest.json?v=53',
+  './style.css?v=54',
+  './questions.js?v=54',
+  './vocabulary.js?v=54',
+  './app.js?v=54',
+  './sync-config.js?v=54',
+  './daily-plan.js?v=54',
+  './past-papers.js?v=54',
+  './sync.js?v=54',
+  './manifest.json?v=54',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',
@@ -23,7 +24,7 @@ const APP_SHELL = [
 const inScope = path => new URL(path, self.registration.scope);
 
 function isCurrentPage(html) {
-  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'daily-plan.js', 'sync.js', 'manifest.json']
+  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'daily-plan.js', 'past-papers.js', 'sync.js', 'manifest.json']
     .every(file => html.includes(file + '?v=' + VERSION + '"'));
 }
 
@@ -94,7 +95,7 @@ self.addEventListener('fetch', event => {
 
   // Only application resources are cached. Other requests keep normal browser behaviour.
   const relativePath = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|daily-plan\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
+  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|daily-plan\.js|past-papers\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
   event.respondWith((async () => {
     const cached = await cachedAsset(request);
     if (cached) return cached;

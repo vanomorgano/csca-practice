@@ -1329,6 +1329,21 @@ html { scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 .topic-sample-links > span { color: #b7c8db; font-size: .75rem; }
 .topic-sample-links a { white-space: nowrap; }
+.topic-sample-links .past-topic-button {
+  min-height: 44px;
+  margin-left: auto;
+  font-size: .8125rem;
+}
+.past-paper-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+}
+.past-paper-filters label { display: grid; gap: 6px; min-width: 0; }
+.past-paper-filters select { min-width: 0; width: 100%; }
+.past-paper-results { display: grid; gap: 8px; }
+.past-paper-results h3 { margin: 0; font-size: 1rem; }
+.past-paper-results .panel-note { margin: 2px 0; }
 
 .exam-pace {
   display: flex;

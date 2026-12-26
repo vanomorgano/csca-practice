@@ -11,15 +11,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=53">
-  <link rel="stylesheet" href="style.css?v=53">
+  <link rel="manifest" href="manifest.json?v=54">
+  <link rel="stylesheet" href="style.css?v=54">
   <title>CSCA · Математика</title>
-  <script defer src="questions.js?v=53"></script>
-  <script defer src="vocabulary.js?v=53"></script>
-  <script defer src="sync-config.js?v=53"></script>
-  <script defer src="daily-plan.js?v=53"></script>
-  <script defer src="sync.js?v=53"></script>
-  <script defer src="app.js?v=53"></script>
+  <script defer src="questions.js?v=54"></script>
+  <script defer src="vocabulary.js?v=54"></script>
+  <script defer src="sync-config.js?v=54"></script>
+  <script defer src="daily-plan.js?v=54"></script>
+  <script defer src="past-papers.js?v=54"></script>
+  <script defer src="sync.js?v=54"></script>
+  <script defer src="app.js?v=54"></script>
 </head>
 <body>
   <div class="shell">
@@ -139,6 +140,18 @@
             <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=8" target="_blank" rel="noopener">Открыть задания ↗</a>
             <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=15" target="_blank" rel="noopener">Ключ организатора ↗</a>
           </div>
+        </section>
+        <section class="panel official-sample-panel" aria-labelledby="pastPapersTitle">
+          <details id="pastPapers">
+            <summary><strong id="pastPapersTitle">Задания прошлых сессий</strong> <span id="pastPaperTotal"></span></summary>
+            <p class="panel-note">Англоязычные номера из сторонних публикаций. Ссылки открывают условия у источника.</p>
+            <div class="past-paper-filters">
+              <label>Сессия <select id="pastPaperSession" class="reference-topic-filter"></select></label>
+              <label>Тема <select id="pastPaperTopic" class="reference-topic-filter"></select></label>
+            </div>
+            <p class="panel-note" id="pastPaperCount" role="status"></p>
+            <div id="pastPaperResults" class="past-paper-results"></div>
+          </details>
         </section>
         <div class="topic-list" id="topics"></div>
       </section>

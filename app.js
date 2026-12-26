@@ -4,6 +4,7 @@
   const { modules, questions } = window.CSCA;
   const byId = id => document.getElementById(id);
   const questionById = new Map(questions.map(item => [item.id, item]));
+  const pastPapers = window.CSCAPastPapers;
   const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
   const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
   const officialMathSample = 'https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf';
@@ -639,6 +640,73 @@
     showTab('home', true);
   }
 
+  function setupPastPapers() {
+    const sessionFilter = byId('pastPaperSession');
+    const topicFilter = byId('pastPaperTopic');
+    const option = (value, label) => {
+      const element = create('option', '', label);
+      element.value = value;
+      return element;
+    };
+    const indexedTopics = new Set(pastPapers.sessions.flatMap(session => Object.keys(session.topics)));
+    sessionFilter.append(option('', 'Все сессии'), ...pastPapers.sessions.map(session => option(session.id, session.title)));
+    topicFilter.append(option('', 'Все темы'), ...[...topicLookup.values()]
+      .filter(topic => indexedTopics.has(topic.id)).map(topic => option(topic.id, topic.translation)));
+    const total = pastPapers.sessions.reduce((sum, session) =>
+      sum + Object.values(session.topics).reduce((count, items) => count + items.length, 0), 0);
+    byId('pastPaperTotal').textContent = '· ' + total;
+    sessionFilter.addEventListener('change', renderPastPapers);
+    topicFilter.addEventListener('change', renderPastPapers);
+    renderPastPapers();
+  }
+
+  function renderPastPapers() {
+    const sessionFilter = byId('pastPaperSession').value;
+    const topicFilter = byId('pastPaperTopic').value;
+    const results = [];
+    let count = 0;
+    for (const session of pastPapers.sessions) {
+      if (sessionFilter && session.id !== sessionFilter) continue;
+      const group = create('section');
+      group.append(create('h3', '', session.title));
+      group.append(create('p', 'panel-note', session.id === 'nov-2026' ?
+        'Bird Told Me So · открытые фрагменты варианта, восстановленного по памяти' :
+        'CSCA Math Exam · происхождение варианта не подтверждено организатором'));
+      let hasMatches = false;
+      for (const topic of topicLookup.values()) {
+        const numbers = session.topics[topic.id];
+        if (!numbers || (topicFilter && topic.id !== topicFilter)) continue;
+        hasMatches = true;
+        count += numbers.length;
+        const links = create('div', 'official-sample-links');
+        links.append(create('strong', '', topic.translation));
+        for (const number of numbers) {
+          const link = create('a', '', '№ ' + number + ' ↗');
+          link.href = pastPapers.questionUrl(session.id, number);
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.setAttribute('aria-label', session.title + ' · ' + topic.translation + ' · задание ' + number);
+          links.append(link);
+        }
+        group.append(links);
+      }
+      if (hasMatches) results.push(group);
+    }
+    byId('pastPaperResults').replaceChildren(...results);
+    byId('pastPaperCount').textContent = count ?
+      count + ' ' + russianCount(count, 'задание', 'задания', 'заданий') : 'В этой сессии нет заданий по выбранной теме.';
+  }
+
+  function openPastPaperTopic(topicId) {
+    byId('pastPaperSession').value = '';
+    byId('pastPaperTopic').value = topicId;
+    renderPastPapers();
+    const panel = byId('pastPapers');
+    panel.open = true;
+    panel.querySelector('summary').focus();
+    panel.scrollIntoView({ block: 'start' });
+  }
+
   function renderTopics() {
     const container = byId('topics');
     for (const module of modules) {
@@ -679,14 +747,15 @@
         arrow.setAttribute('aria-hidden', 'true');
         topic.append(copy, count, arrow);
         topic.addEventListener('click', () => start(groupQuestions, group.title, false, 'practice'));
-        const samples = officialSampleIndex[group.id];
-        if (!samples) {
+        const samples = officialSampleIndex[group.id] || [];
+        const pastCount = pastPapers.sessions.reduce((sum, session) => sum + (session.topics[group.id]?.length || 0), 0);
+        if (!samples.length && !pastCount) {
           list.append(topic);
           continue;
         }
         const card = create('div', 'topic-with-sample');
         const source = create('div', 'topic-sample-links');
-        source.append(create('span', '', 'Образец CSCA'));
+        if (samples.length) source.append(create('span', '', 'Образец CSCA'));
         for (const [number, page] of samples) {
           const link = create('a', '', '№ ' + number + ' ↗');
           link.href = officialMathSample + '#page=' + page;
@@ -694,6 +763,13 @@
           link.rel = 'noopener noreferrer';
           link.setAttribute('aria-label', group.translation + ' · официальный образец CSCA, задание ' + number);
           source.append(link);
+        }
+        if (pastCount) {
+          const archive = create('button', 'text-button past-topic-button', 'Прошлые сессии · ' + pastCount + ' →');
+          archive.type = 'button';
+          archive.setAttribute('aria-label', group.translation + ' · задания прошлых сессий, ' + pastCount);
+          archive.addEventListener('click', () => openPastPaperTopic(group.id));
+          source.append(archive);
         }
         card.append(topic, source);
         list.append(card);
@@ -2642,6 +2718,7 @@
     }
   }
   renderReference();
+  setupPastPapers();
   renderTopics();
   renderCustomTopics();
   paintStats();
