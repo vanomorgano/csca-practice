@@ -25,7 +25,8 @@ function harness({ revision = 1, baseline = 1 } = {}) {
     localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
     navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search:'', assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
     history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, AbortController, confirm:() => true,
-    setTimeout:fn => { timers.push(fn); return timers.length; }, clearTimeout(){}, setInterval(){},
+    setTimeout:(fn,delay) => { fn.delay=delay; timers.push(fn); return timers.length; },
+    clearTimeout(id){ if (timers[id-1]) timers[id-1].cancelled=true; }, setInterval(){},
     fetch: async (url, opts={}) => {
       requests.push({url,method:opts.method || 'GET',body:opts.body});
       let result;
@@ -151,5 +152,56 @@ test('remote progress waits while a training screen is open', async () => {
   h.ctx.document.querySelector=()=>null;
   h.events.online(); await settle();
   assert.equal(h.events.reloaded,true);
+});
+
+test('network failure retries automatically and uploads the unsent answer', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  h.put('cscaStats',{done:28});
+  h.ctx.fetch=async()=>{throw new TypeError('network offline');};
+  await h.events.online(); await settle();
+  assert.equal(h.get('cscaStats').done,28);
+  assert.equal(h.element('cloudRetry').hidden,false);
+  assert.match(h.element('cloudStatus').textContent,/Автоматическая попытка/);
+  h.ctx.fetch=fetch;
+  const retry=h.timers.findLast(timer=>timer.delay===2000&&!timer.cancelled);
+  assert.ok(retry);
+  retry(); await settle();
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,28);
+  assert.equal(h.element('cloudRetry').hidden,true);
+});
+
+test('a timed-out upload that reached the server is acknowledged without duplicating it', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  h.put('cscaStats',{done:28});
+  h.ctx.fetch=async(url,options)=>{
+    const response=await fetch(url,options);
+    if(options?.method==='PATCH') throw new TypeError('response lost');
+    return response;
+  };
+  await h.events.online(); await settle();
+  const revision=h.row.revision;
+  h.ctx.fetch=fetch;
+  h.timers.findLast(timer=>timer.delay===2000&&!timer.cancelled)();
+  await settle();
+  assert.equal(h.row.revision,revision);
+  assert.equal(h.get('cscaCloudBaselineV1').revision,revision);
+});
+
+test('an aborted long request releases the sync lock for manual retry', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  h.ctx.fetch=(url,options)=>new Promise((resolve,reject)=>{
+    options.signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});
+  });
+  h.events.online(); await settle();
+  const timeout=h.timers.findLast(timer=>timer.delay===30000&&!timer.cancelled);
+  assert.ok(timeout);
+  timeout(); await settle();
+  assert.equal(h.element('cloudRetry').hidden,false);
+  h.ctx.fetch=fetch;
+  h.element('cloudRetry').click(); await settle();
+  assert.equal(h.element('cloudRetry').hidden,true);
 });
 

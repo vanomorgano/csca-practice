@@ -80,6 +80,7 @@
   } catch { /* The backup remains available if storage fails. */ }
 
   let auth = read(sessionKey), busy = false, timer, lastCheck = 0, queuedCheck = false;
+  let retryTimer = null, retryAttempt = 0, nextRetryAt = 0;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
   function status(message) { if (byId('cloudStatus')) byId('cloudStatus').textContent = message; }
@@ -89,6 +90,7 @@
     byId('cloudControls').hidden = !auth;
     byId('cloudGoogle').hidden = Boolean(auth);
     byId('cloudAccount').textContent = auth?.user?.email || 'Вход выполнен';
+    if (!auth) byId('cloudRetry').hidden = true;
     const owner = read(ownerKey) || read(baselineKey)?.user;
     byId('cloudUpload').disabled = Boolean(auth && owner && owner !== auth.user?.id);
   }
@@ -103,7 +105,7 @@
     const headers = { apikey: config.publishableKey, 'Content-Type': 'application/json', ...options.headers };
     if (token) headers.Authorization = 'Bearer ' + token;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     let response, body;
     try {
       response = await fetch(config.url + path, {
@@ -111,14 +113,16 @@
       });
       body = await response.text();
     } catch (error) {
-      if (controller.signal.aborted) throw new Error('Сервис долго не отвечает. Повтори попытку.');
-      throw new Error('Не удалось связаться с сервисом.');
+      const failure = new Error(controller.signal.aborted ? 'Сервис долго не отвечает.' : 'Не удалось связаться с сервисом.');
+      failure.retryable = true;
+      throw failure;
     } finally {
       clearTimeout(timeout);
     }
     if (!response.ok) {
       const error = new Error('Сервис вернул ошибку ' + response.status);
       error.status = response.status;
+      error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
       throw error;
     }
     return body ? JSON.parse(body) : null;
@@ -196,14 +200,38 @@
     location.reload();
   }
   function showMerge(show) { if (byId('cloudMerge')) byId('cloudMerge').hidden = !show; }
+  function clearRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    nextRetryAt = 0;
+  }
+  function scheduleRetry(error) {
+    clearRetry();
+    const delay = [2000, 5000, 15000, 30000, 60000][Math.min(retryAttempt++, 4)];
+    nextRetryAt = Date.now() + delay;
+    status('Прогресс сохранён на устройстве. ' + error.message +
+      ' Автоматическая попытка через ' + delay / 1000 + ' с.');
+    byId('cloudRetry').hidden = false;
+    retryTimer = setTimeout(() => { nextRetryAt = 0; check(); }, delay);
+  }
   async function guarded(fn) {
     if (busy) return;
     busy = true;
-    try { await fn(); }
-    catch (error) { status('Не удалось синхронизировать. Локальный прогресс сохранён. ' + error.message); }
+    try {
+      await fn();
+      clearRetry();
+      retryAttempt = 0;
+      byId('cloudRetry').hidden = true;
+    } catch (error) {
+      if (error.retryable && auth) scheduleRetry(error);
+      else status('Не удалось синхронизировать. Локальный прогресс сохранён. ' + error.message);
+    }
     finally {
       busy = false; paint();
-      if (queuedCheck) { queuedCheck = false; schedule(); }
+      if (queuedCheck) {
+        queuedCheck = false;
+        if (!nextRetryAt) schedule();
+      }
     }
   }
   async function upload(explicit = false) {
@@ -264,8 +292,10 @@
     write(ownerKey, user);
     status('Прогресс сохранён в облаке.');
   }
-  async function check() {
+  async function check(force = false) {
     if (!auth || !configured()) return;
+    if (force) clearRetry();
+    else if (Date.now() < nextRetryAt) return;
     if (!navigator.onLine) { status('Нет сети. Прогресс сохранён на устройстве и отправится после подключения.'); return; }
     if (busy) { queuedCheck = true; return; }
     lastCheck = Date.now();
@@ -342,6 +372,7 @@
       await stageDownload(row.data, row, await digest(row.data), user);
     }));
     byId('cloudLogout').addEventListener('click', () => guarded(async () => {
+      clearRetry();
       const access = auth?.access_token;
       auth = null;
       localStorage.removeItem(sessionKey);
@@ -349,11 +380,12 @@
       status('Выход выполнен. Прогресс на устройстве сохранён.');
       if (access) request('/auth/v1/logout?scope=local', { method: 'POST', keepalive: true }, access).catch(() => {});
     }));
+    byId('cloudRetry').addEventListener('click', () => check(true));
     if (auth) check();
   });
   window.addEventListener('csca-progress-saved', event => { if (keys.includes(event.detail) && auth) schedule(); });
-  window.addEventListener('online', check);
-  window.addEventListener('focus', () => { if (Date.now() - lastCheck > 3000) check(); });
+  window.addEventListener('online', () => check(true));
+  window.addEventListener('focus', () => { if (Date.now() - lastCheck > 3000) check(true); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' || !busy) check();
   });

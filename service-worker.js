@@ -1,18 +1,18 @@
 'use strict';
 
 const CACHE_PREFIX = 'csca-math-';
-const VERSION = 48;
+const VERSION = 49;
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=48',
-  './questions.js?v=48',
-  './vocabulary.js?v=48',
-  './app.js?v=48',
-  './sync-config.js?v=48',
-  './sync.js?v=48',
-  './manifest.json?v=48',
+  './style.css?v=49',
+  './questions.js?v=49',
+  './vocabulary.js?v=49',
+  './app.js?v=49',
+  './sync-config.js?v=49',
+  './sync.js?v=49',
+  './manifest.json?v=49',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',
