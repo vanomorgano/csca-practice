@@ -8,6 +8,7 @@
   const sessionKey = 'cscaCloudAuthV1', baselineKey = 'cscaCloudBaselineV1';
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
   const ownerKey = 'cscaCloudOwnerV1';
+  const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode']);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   const snapshot = () => ({ format: 1, values: Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])) });
@@ -66,7 +67,8 @@
   // Apply a user-approved download before the application reads its local state.
   try {
     const pending = read(pendingKey);
-    if (pending && valid(pending.data) && read(backupKey)) {
+    if (pending?.baseline?.user && pending.baseline.user === read(sessionKey)?.user?.id &&
+        valid(pending.data) && read(backupKey)) {
       for (const key of keys) {
         const value = pending.data.values[key];
         if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
@@ -77,19 +79,22 @@
     }
   } catch { /* The backup remains available if storage fails. */ }
 
-  let auth = read(sessionKey), busy = false, timer, lastCheck = 0;
+  let auth = read(sessionKey), busy = false, timer, lastCheck = 0, queuedCheck = false;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
   function status(message) { if (byId('cloudStatus')) byId('cloudStatus').textContent = message; }
   function paint() {
     if (!byId('cloudLoginForm')) return;
-    byId('cloudLoginForm').hidden = Boolean(auth);
+    byId('cloudEmailOption').hidden = Boolean(auth);
     byId('cloudControls').hidden = !auth;
     byId('cloudGoogle').hidden = Boolean(auth);
     byId('cloudAccount').textContent = auth?.user?.email || 'Вход выполнен';
+    const owner = read(ownerKey) || read(baselineKey)?.user;
+    byId('cloudUpload').disabled = Boolean(auth && owner && owner !== auth.user?.id);
   }
-  async function digest(data) {
-    const normalized = { format: 1, values: Object.fromEntries(keys.map(key => [key, data.values[key] ?? null])) };
+  async function digest(data, sharedOnly = false) {
+    const included = sharedOnly ? keys.filter(key => !deviceKeys.has(key)) : keys;
+    const normalized = { format: 1, values: Object.fromEntries(included.map(key => [key, data.values[key] ?? null])) };
     const bytes = new TextEncoder().encode(JSON.stringify(normalized));
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join('');
@@ -97,38 +102,67 @@
   async function request(path, options = {}, token = '') {
     const headers = { apikey: config.publishableKey, 'Content-Type': 'application/json', ...options.headers };
     if (token) headers.Authorization = 'Bearer ' + token;
-    const response = await fetch(config.url + path, { ...options, headers });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let response, body;
+    try {
+      response = await fetch(config.url + path, {
+        ...options, headers, signal: controller.signal, cache: 'no-store', redirect: 'error'
+      });
+      body = await response.text();
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('Сервис долго не отвечает. Повтори попытку.');
+      throw new Error('Не удалось связаться с сервисом.');
+    } finally {
+      clearTimeout(timeout);
+    }
     if (!response.ok) {
       const error = new Error('Сервис вернул ошибку ' + response.status);
       error.status = response.status;
       throw error;
     }
-    const body = await response.text();
     return body ? JSON.parse(body) : null;
   }
   function saveAuth(data) {
-    auth = { ...data, expires_at: data.expires_at || Math.floor(Date.now()/1000) + (data.expires_in || 3600) };
+    if (!data?.user?.id || !data.access_token || !data.refresh_token) throw new Error('Войди снова.');
+    auth = {
+      access_token: data.access_token, refresh_token: data.refresh_token,
+      expires_at: data.expires_at || Math.floor(Date.now()/1000) + (data.expires_in || 3600),
+      user: { id: data.user.id, email: data.user.email }
+    };
     write(sessionKey, auth);
   }
   async function token() {
     if (!auth?.access_token || !auth?.refresh_token) throw new Error('Войди снова.');
     if (auth.expires_at > Date.now()/1000 + 60) return auth.access_token;
+    const user = auth.user.id;
     const refresh = async () => {
       const latest = read(sessionKey);
-      if (latest) auth = latest;
+      if (latest?.user?.id !== user) throw new Error('Аккаунт изменился. Повтори действие.');
+      auth = latest;
       if (auth.expires_at > Date.now()/1000 + 60) return auth.access_token;
       const result = await request('/auth/v1/token?grant_type=refresh_token', {
         method: 'POST', body: JSON.stringify({ refresh_token: auth.refresh_token })
       });
+      if (read(sessionKey)?.user?.id !== user || result?.user?.id !== user) {
+        throw new Error('Аккаунт изменился. Повтори действие.');
+      }
       saveAuth(result);
       return auth.access_token;
     };
     return navigator.locks ? navigator.locks.request('csca-cloud-refresh', refresh) : refresh();
   }
   async function remote() {
+    const user = auth?.user?.id;
     const access = await token();
     const rows = await request('/rest/v1/csca_progress?select=revision,data', {}, access);
-    return { row: rows[0] || null, access };
+    ensureAccount(user);
+    return { row: rows[0] || null, access, user };
+  }
+  function ensureAccount(user) {
+    if (!user || auth?.user?.id !== user || read(sessionKey)?.user?.id !== user) {
+      throw new Error('Аккаунт изменился. Повтори действие.');
+    }
   }
   function hasProgress(data) {
     const stats = parsed(data,'cscaStats',{});
@@ -138,9 +172,27 @@
         const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
       }) || ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
   }
-  async function stageDownload(data, row, accessHash) {
+  function safeToReload() {
+    return !document.querySelector('#practiceView:not([hidden]), #englishView:not([hidden]), dialog[open]') &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  }
+  async function stageDownload(data, row, accessHash, user, automatic = false) {
+    ensureAccount(user);
+    if (automatic && !safeToReload()) {
+      status('В облаке новый прогресс. Он загрузится после выхода из тренировки.');
+      return;
+    }
+    const incoming = { format: data.format, values: { ...data.values } };
+    if (automatic) {
+      for (const key of deviceKeys) incoming.values[key] = localStorage.getItem(key);
+    }
+    const sharedHash = await digest(row.data, true);
+    ensureAccount(user);
+    if (automatic && !safeToReload()) return;
     write(backupKey, snapshot());
-    write(pendingKey, { data, baseline: { user: auth.user.id, revision: row.revision, hash: accessHash } });
+    write(pendingKey, { data: incoming, baseline: {
+      user, revision: row.revision, hash: accessHash, sharedHash
+    } });
     location.reload();
   }
   function showMerge(show) { if (byId('cloudMerge')) byId('cloudMerge').hidden = !show; }
@@ -149,56 +201,79 @@
     busy = true;
     try { await fn(); }
     catch (error) { status('Не удалось синхронизировать. Локальный прогресс сохранён. ' + error.message); }
-    finally { busy = false; paint(); }
+    finally {
+      busy = false; paint();
+      if (queuedCheck) { queuedCheck = false; schedule(); }
+    }
   }
   async function upload(explicit = false) {
-    const { row, access } = await remote();
-    const data = snapshot(), hash = await digest(data);
+    const { row, access, user } = await remote();
+    const data = snapshot(), hash = await digest(data), sharedHash = await digest(data, true);
+    ensureAccount(user);
     const base = read(baselineKey);
-    const sameUser = base?.user === auth.user.id;
+    const sameUser = base?.user === user;
+    const owner = read(ownerKey) || base?.user;
+    showMerge(false);
+    if (owner && owner !== user) {
+      status('Здесь сохранён прогресс другого аккаунта. Чтобы посмотреть прогресс текущего аккаунта, загрузи его из облака.');
+      return;
+    }
     if (!explicit) {
-      showMerge(false);
       if (!sameUser) {
-        const owner = read(ownerKey) || base?.user;
-        if (owner && owner !== auth.user.id) {
-          status('На устройстве остался прогресс другого аккаунта. Выбери копию вручную.'); return;
-        }
         if (!row) return upload(true);
+        if (!valid(row.data)) throw new Error('Не удалось прочитать облачную копию.');
         const cloudHash = await digest(row.data);
-        if (hash === cloudHash) {
-          write(baselineKey, { user: auth.user.id, revision: row.revision, hash });
-          write(ownerKey, auth.user.id);
+        const cloudSharedHash = await digest(row.data, true);
+        ensureAccount(user);
+        if (hash === cloudHash || sharedHash === cloudSharedHash) {
+          write(baselineKey, { user, revision: row.revision, hash, sharedHash });
+          write(ownerKey, user);
           status('Прогресс синхронизирован.'); return;
         }
-        if (!hasProgress(data) && valid(row.data)) return stageDownload(row.data, row, cloudHash);
+        if (!hasProgress(data)) return stageDownload(row.data, row, cloudHash, user, true);
         showMerge(true);
         status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return;
       }
       if (row?.revision !== base.revision) {
-        if (row && hash === base.hash && valid(row.data)) return stageDownload(row.data, row, await digest(row.data));
+        if (row && valid(row.data)) {
+          const cloudSharedHash = await digest(row.data, true);
+          if (sharedHash === cloudSharedHash) {
+            write(baselineKey, { user, revision: row.revision, hash, sharedHash });
+            status('Прогресс синхронизирован.'); return;
+          }
+          if (hash === base.hash || (base.sharedHash && sharedHash === base.sharedHash)) {
+            return stageDownload(row.data, row, await digest(row.data), user, true);
+          }
+        }
         showMerge(false);
         status('В облаке есть изменения. Выбери загрузку или сохранение вручную.'); return;
       }
-      if (hash === base.hash) { status('Прогресс синхронизирован.'); return; }
+      if (hash === base.hash || sharedHash === base.sharedHash) {
+        if (!base.sharedHash) write(baselineKey, { ...base, sharedHash });
+        status('Прогресс синхронизирован.'); return;
+      }
     }
     const revision = (row?.revision || 0) + 1;
-    const body = JSON.stringify(row ? { revision, data } : { user_id: auth.user.id, revision, data });
+    const body = JSON.stringify(row ? { revision, data } : { user_id: user, revision, data });
     const result = row
       ? await request('/rest/v1/csca_progress?revision=eq.' + row.revision, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body }, access)
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
-    write(baselineKey, { user: auth.user.id, revision, hash });
-    write(ownerKey, auth.user.id);
+    ensureAccount(user);
+    write(baselineKey, { user, revision, hash, sharedHash });
+    write(ownerKey, user);
     status('Прогресс сохранён в облаке.');
   }
   async function check() {
-    if (!auth || !configured() || !navigator.onLine || busy) return;
+    if (!auth || !configured()) return;
+    if (!navigator.onLine) { status('Нет сети. Прогресс сохранён на устройстве и отправится после подключения.'); return; }
+    if (busy) { queuedCheck = true; return; }
     lastCheck = Date.now();
     await guarded(() => upload(false));
   }
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(check, 2500);
+    timer = setTimeout(check, 1000);
   }
   document.addEventListener('DOMContentLoaded', async () => {
     paint();
@@ -208,7 +283,7 @@
       byId('cloudGoogle').disabled = true;
       return;
     }
-    // Supabase redirects a successful email login with tokens in the URL fragment.
+    // Supabase returns the session in the URL fragment.
     const params = new URLSearchParams(location.hash.slice(1));
     const query = new URLSearchParams(location.search || '');
     const oauthError = params.has('error') || params.has('error_description') || query.has('error') || query.has('error_description');
@@ -227,9 +302,6 @@
         paint();
         byId('statsBtn')?.click();
       } catch { status('Не удалось завершить вход. Запроси новую ссылку.'); }
-    } else if (!oauthError && params.has('error_description')) {
-      history.replaceState(null, '', location.pathname + location.search);
-      status('Ссылка недействительна или устарела. Запроси новую.');
     }
     byId('cloudGoogle').addEventListener('click', () => {
       const redirect = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -252,39 +324,42 @@
       if (confirm('Заменить облачный прогресс данными этого устройства?')) guarded(() => upload(true));
     });
     byId('cloudMerge')?.addEventListener('click', () => guarded(async () => {
-      const { row } = await remote();
+      const { row, user } = await remote();
+      const owner = read(ownerKey) || read(baselineKey)?.user;
+      if (owner && owner !== user) return;
       if (!row || !valid(row.data)) { status('В облаке нет подходящих данных.'); return; }
       if (!confirm('Объединить статистику? Счётчики сложатся. Если ответы уже совпадают, они будут посчитаны дважды. Резервные копии сохранятся на устройстве.')) return;
       const local = snapshot();
+      const hash = await digest(row.data);
+      ensureAccount(user);
       write('cscaCloudMergeBackupV1', { local, cloud: row.data });
-      write(backupKey, local);
-      write(pendingKey, { data: mergeIndependent(local, row.data), baseline: {
-        user: auth.user.id, revision: row.revision, hash: await digest(row.data)
-      } });
-      location.reload();
+      await stageDownload(mergeIndependent(local, row.data), row, hash, user);
     }));
     byId('cloudDownload').addEventListener('click', () => guarded(async () => {
-      const { row } = await remote();
+      const { row, user } = await remote();
       if (!row || !valid(row.data)) { status('В облаке пока нет подходящего прогресса.'); return; }
       if (!confirm('Заменить прогресс этого устройства облачным? Локальная копия будет сохранена как резервная.')) return;
-      write(backupKey, snapshot());
-      write(pendingKey, { data: row.data, baseline: { user: auth.user.id, revision: row.revision, hash: await digest(row.data) } });
-      location.reload();
+      await stageDownload(row.data, row, await digest(row.data), user);
     }));
     byId('cloudLogout').addEventListener('click', () => guarded(async () => {
-      try { await request('/auth/v1/logout?scope=local', { method: 'POST' }, await token()); } catch {}
+      const access = auth?.access_token;
       auth = null;
       localStorage.removeItem(sessionKey);
       localStorage.removeItem(baselineKey);
       status('Выход выполнен. Прогресс на устройстве сохранён.');
+      if (access) request('/auth/v1/logout?scope=local', { method: 'POST', keepalive: true }, access).catch(() => {});
     }));
     if (auth) check();
   });
   window.addEventListener('csca-progress-saved', event => { if (keys.includes(event.detail) && auth) schedule(); });
   window.addEventListener('online', check);
-  window.addEventListener('focus', () => { if (Date.now() - lastCheck > 30000) check(); });
+  window.addEventListener('focus', () => { if (Date.now() - lastCheck > 3000) check(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' || !busy) check();
+  });
   window.addEventListener('storage', event => {
     if (event.key === sessionKey) { auth = read(sessionKey); paint(); }
   });
-  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 60000);
+  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10000);
 })();
+

@@ -6,6 +6,20 @@
   const questionById = new Map(questions.map(item => [item.id, item]));
   const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
   const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
+  const officialMathSample = 'https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf';
+  // Question numbers and one-based PDF pages of the English version.
+  const officialSampleIndex = {
+    'elementary-functions': [[1, 8], [13, 11], [14, 11]],
+    inequalities: [[2, 8], [4, 9], [12, 11]],
+    'analytic-geometry': [[3, 8], [6, 9], [8, 10], [17, 12]],
+    trig: [[5, 9], [9, 10], [10, 10]],
+    sequences: [[7, 9], [11, 11]],
+    vectors: [[15, 12]],
+    probability: [[16, 12]],
+    'complex-numbers': [[18, 13]],
+    calculus: [[19, 13]],
+    'space-coordinates': [[20, 13]]
+  };
   const statsKey = 'cscaStats';
   const timingStatsKey = 'cscaTimingStats';
   const mistakesKey = 'cscaWrong';
@@ -28,6 +42,7 @@
   const wordById = new Map(wordBank.map(item => [item.id, item]));
   const examSize = 48;
   const examDuration = 60 * 60 * 1000;
+  const mockLabel = 'Пробный экзамен · сбалансированный авторский вариант';
   const questionDuration = examDuration / examSize;
   const reviewIntervals = [15 * 60 * 1000, 24 * 60 * 60 * 1000, 3 * 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000];
   const customDifficultyLevels = {
@@ -640,7 +655,7 @@
         copy.append(
           create('strong', 'topic-title', group.title),
           create('small', 'topic-translation', group.translation),
-          create('span', 'topic-count-label', groupQuestions.length + ' заданий')
+          create('span', 'topic-count-label', groupQuestions.length + ' в тренажёре')
         );
         const count = create('span', 'topic-count-pill', groupQuestions.length);
         count.setAttribute('aria-hidden', 'true');
@@ -648,7 +663,24 @@
         arrow.setAttribute('aria-hidden', 'true');
         topic.append(copy, count, arrow);
         topic.addEventListener('click', () => start(groupQuestions, group.title, false, 'practice'));
-        list.append(topic);
+        const samples = officialSampleIndex[group.id];
+        if (!samples) {
+          list.append(topic);
+          continue;
+        }
+        const card = create('div', 'topic-with-sample');
+        const source = create('div', 'topic-sample-links');
+        source.append(create('span', '', 'Образец CSCA'));
+        for (const [number, page] of samples) {
+          const link = create('a', '', '№ ' + number + ' ↗');
+          link.href = officialMathSample + '#page=' + page;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.setAttribute('aria-label', group.translation + ' · официальный образец CSCA, задание ' + number);
+          source.append(link);
+        }
+        card.append(topic, source);
+        list.append(card);
       }
       section.append(list);
       container.append(section);
@@ -843,7 +875,11 @@
     const finalQuestion = active.index === active.deck.length - 1;
 
     byId('qcount').textContent = (active.index + 1) + ' / ' + active.deck.length;
-    byId('qtopic').textContent = (topicLookup.get(item.group)?.title || item.group) + ' · ' + item.lesson;
+    const topicTitle = topicLookup.get(item.group)?.title || item.group;
+    byId('questionTopicBtn').textContent = topicTitle;
+    byId('questionTopicBtn').setAttribute('aria-label', 'Открыть задания по теме ' + topicTitle);
+    byId('questionLessonBtn').textContent = item.lesson;
+    byId('questionLessonBtn').setAttribute('aria-label', 'Открыть задания типа ' + item.lesson);
     updatePromptText(item);
     byId('theory').open = false;
     byId('theory').hidden = active.examMode;
@@ -1140,6 +1176,34 @@
     progress.setAttribute('aria-valuenow', seen);
     progress.setAttribute('aria-valuetext', seen + ' из ' + total);
     byId('bar').style.width = (100 * seen / total) + '%';
+    byId('examPace').hidden = !active.examMode;
+    if (active.examMode) paintExamPace(active.examDeadline - Date.now());
+  }
+
+  function getExamPace(durationMs, remainingMs, total, answered, skipped) {
+    const remaining = Math.max(0, total - answered - skipped);
+    const available = Math.max(0, Math.min(remainingMs, durationMs));
+    const target = durationMs / total;
+    const margin = available - remaining * target;
+    return {
+      remaining,
+      secondsEach: remaining ? Math.floor(available / remaining / 1000) : 0,
+      state: !remaining ? 'complete' : margin < -15000 ? 'behind' : margin > 15000 ? 'ahead' : 'on-track'
+    };
+  }
+
+  function paintExamPace(remainingMs) {
+    const pace = getExamPace(active.durationMs, remainingMs, active.deck.length, active.answered, active.skipped);
+    const labels = { complete: 'Все вопросы пройдены', behind: 'Отстаёшь от графика', ahead: 'Опережаешь график', 'on-track': 'По графику' };
+    const detail = [
+      pace.remaining ? clockLabel(pace.secondsEach) + ' на каждый из оставшихся (' + pace.remaining + ')' : '',
+      active.skipped ? 'Пропущено: ' + active.skipped : ''
+    ].filter(Boolean).join(' · ');
+    const label = byId('examPaceLabel');
+    const value = byId('examPaceDetail');
+    if (label.textContent !== labels[pace.state]) label.textContent = labels[pace.state];
+    if (value.textContent !== detail) value.textContent = detail;
+    byId('examPace').dataset.pace = pace.state;
   }
 
   function clockLabel(seconds) {
@@ -1159,6 +1223,7 @@
     if (active.examDeadline !== null) {
       const left = Math.max(0, Math.ceil((active.examDeadline - now) / 1000));
       paintClock('examClock', 'examTimer', clockLabel(left), left <= 300);
+      if (active.examMode) paintExamPace(active.examDeadline - now);
       if (left === 0) {
         finish(true);
         return;
@@ -1191,7 +1256,7 @@
       });
       const finishedAt = timeUp && Number.isFinite(active.examDeadline) ? active.examDeadline : (active.completedAt || Date.now());
       const elapsed = Math.max(0, finishedAt - startedAt - (active.completedPausedMs ?? active.pausedMs ?? 0));
-      completedExam = { id: String(startedAt), label, startedAt, finishedAt, durationMs: Math.min(active.durationMs, elapsed), correct, answered, skipped, total: deck.length, answers: savedAnswers };
+      completedExam = { id: String(startedAt), label, examMode, startedAt, finishedAt, durationMs: Math.min(active.durationMs, elapsed), correct, answered, skipped, total: deck.length, answers: savedAnswers };
       examHistory.unshift(completedExam);
       examHistory.splice(30);
       save(examHistoryKey, examHistory);
@@ -1272,6 +1337,16 @@
 
   function returnToOrigin() {
     showTab(active?.originTab || lastOriginTab, true);
+  }
+
+  function openQuestionTopic(lessonOnly = false) {
+    if (!active || manualPaused) return;
+    const item = active.deck[active.index];
+    const pool = questions.filter(question => question.group === item.group &&
+      (!lessonOnly || question.lesson === item.lesson));
+    const title = lessonOnly ? item.lesson : (topicLookup.get(item.group)?.title || item.group);
+    showTab('practice');
+    start(pool, title, false, 'practice');
   }
 
   function next() {
@@ -1512,7 +1587,109 @@
     return Math.floor(seconds / 60) + ' мин ' + (seconds % 60) + ' сек';
   }
 
+  function examComparisonStats(entry) {
+    const empty = () => ({ total: 0, correct: 0, count: 0, totalMs: 0 });
+    const overall = empty();
+    const sections = new Map(modules.map(module => [module.id, empty()]));
+    const errorsByTopic = new Map();
+    for (const response of entry.answers) {
+      if (!response) continue;
+      const question = questionById.get(response.id);
+      if (question && response.status === 'wrong') {
+        errorsByTopic.set(question.group, (errorsByTopic.get(question.group) || 0) + 1);
+      }
+      for (const summary of [overall, sections.get(question?.module)]) {
+        if (!summary) continue;
+        summary.total++;
+        if (response.status === 'correct') summary.correct++;
+        if ((response.status === 'correct' || response.status === 'wrong') &&
+            Number.isFinite(response.elapsedMs) && response.elapsedMs > 0) {
+          summary.count++;
+          summary.totalMs += response.elapsedMs;
+        }
+      }
+    }
+    return { overall, sections, errorsByTopic };
+  }
+
+  function comparisonExams(history) {
+    return history.filter(entry => Number.isFinite(new Date(entry.startedAt).getTime()) &&
+      (entry.examMode === true || (entry.examMode == null && /^Пробный экзамен(?:\s|$)/u.test(entry.label || ''))))
+      .sort((a, b) => b.startedAt - a.startedAt);
+  }
+
+  function paintExamComparison() {
+    const exams = comparisonExams(examHistory);
+    const section = byId('examComparison');
+    section.hidden = exams.length === 0;
+    const controls = byId('examComparisonControls');
+    const result = byId('examComparisonResult');
+    result.replaceChildren();
+    controls.hidden = exams.length < 2;
+    byId('examComparisonHint').textContent = exams.length < 2
+      ? 'Заверши ещё один полный пробник, чтобы сравнить результаты.'
+      : 'Точность считается от всех заданий, включая пропуски. Среднее время — по ответам с замером.';
+    if (exams.length < 2) return;
+    const first = byId('examCompareFirst');
+    const second = byId('examCompareSecond');
+    const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+    const options = () => exams.map((entry, index) => {
+      const option = create('option', '', dateFormat.format(entry.startedAt) + ' · ' + entry.correct + '/' + entry.total);
+      option.value = String(index);
+      return option;
+    });
+    first.replaceChildren(...options());
+    second.replaceChildren(...options());
+    first.value = '1';
+    second.value = '0';
+    const render = () => {
+      if (first.value === second.value) {
+        result.replaceChildren(create('p', 'panel-note', 'Выбери два разных пробника.'));
+        return;
+      }
+      const a = examComparisonStats(exams[Number(first.value)]);
+      const b = examComparisonStats(exams[Number(second.value)]);
+      const lines = [
+        ['Весь пробник', a.overall, b.overall],
+        ...modules.map(module => [module.translation, a.sections.get(module.id), b.sections.get(module.id)])
+      ];
+      const comparison = lines.map(([title, before, after]) => {
+        const row = create('div', 'exam-compare-row');
+        row.append(create('strong', '', title));
+        const values = create('div', 'exam-compare-values');
+        for (const [index, stats] of [before, after].entries()) {
+          const value = create('div', 'exam-compare-value');
+          const score = stats.total ? stats.correct + '/' + stats.total + ' · ' +
+            Math.round(stats.correct * 100 / stats.total) + '%' : 'Нет заданий';
+          value.append(create('small', '', index === 0 ? 'Первый' : 'Второй'),
+            create('span', '', score), create('small', '', 'Среднее ' + averageTime(stats)));
+          values.append(value);
+        }
+        row.append(values);
+        if (before.total && after.total) {
+          const changes = [];
+          const points = Math.round(after.correct * 100 / after.total) - Math.round(before.correct * 100 / before.total);
+          if (points) changes.push((points > 0 ? '+' : '−') + Math.abs(points) + ' п. п.');
+          if (before.count && after.count) {
+            const seconds = Math.round(after.totalMs / after.count / 1000) - Math.round(before.totalMs / before.count / 1000);
+            if (seconds) changes.push(formatDuration(Math.abs(seconds) * 1000) + (seconds < 0 ? ' быстрее' : ' медленнее'));
+          }
+          if (changes.length) row.append(create('small', 'exam-compare-change', changes.join(' · ')));
+        }
+        return row;
+      });
+      const repeated = [...a.errorsByTopic.keys()].filter(id => b.errorsByTopic.has(id))
+        .map(id => (topicLookup.get(id)?.translation || id) + ' (' + a.errorsByTopic.get(id) + ' → ' + b.errorsByTopic.get(id) + ')');
+      if (repeated.length) comparison.push(create('p', 'panel-note', 'Ошибки в обоих пробниках: ' + repeated.join(' · ')));
+      result.replaceChildren(...comparison);
+    };
+    first.onchange = render;
+    second.onchange = render;
+    render();
+  }
+
   function paintHistory(openLatest = false) {
+    paintExamComparison();
     byId('historyCount').textContent = examHistory.length;
     byId('historyEmpty').hidden = examHistory.length > 0;
     byId('historyList').replaceChildren(...examHistory.map((entry, entryIndex) => {
@@ -1577,7 +1754,7 @@
     const item = reportItem;
     if (!item) return;
     const title = encodeURIComponent('CSCA question report · ' + item.lesson);
-    const body = encodeURIComponent('Question ID: ' + item.id + '\nTopic: ' + item.lesson + '\nQuestion: ' + getPrompt(item) + '\nType: ' + byId('reportType').value + '\n\nDetails:\n' + byId('reportNote').value);
+    const body = encodeURIComponent('Question ID: ' + item.id + '\nTopic: ' + item.lesson + '\nQuestion: ' + getPrompt(item) + '\nType: ' + byId('reportType').value);
     byId('openIssueBtn').href = 'https://github.com/vanomorgano/csca-practice/issues/new?title=' + title + '&body=' + body;
   }
 
@@ -2110,9 +2287,11 @@
     saveActiveSession();
   });
   byId('backBtn').addEventListener('click', returnToOrigin);
+  byId('questionTopicBtn').addEventListener('click', () => openQuestionTopic());
+  byId('questionLessonBtn').addEventListener('click', () => openQuestionTopic(true));
   byId('resultHome').addEventListener('click', home);
   byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
-  byId('mockBtn').addEventListener('click', () => start(questions, 'Пробный экзамен · сбалансированный авторский вариант', true, 'home', { balancedModules: true }));
+  byId('mockBtn').addEventListener('click', () => start(questions, mockLabel, true, 'home', { balancedModules: true }));
   byId('customBtn').addEventListener('click', () => byId('customPracticeDialog').showModal());
   byId('selectAllTopics').addEventListener('click', () => {
     const name = poolMode === 'topic' ? 'customTopic' : 'customLesson';
@@ -2179,7 +2358,6 @@
   byId('formulaRestartBtn').addEventListener('click', () => startFormulaPractice(true));
   byId('reportQuestionBtn').addEventListener('click', () => openQuestionReport());
   byId('reportType').addEventListener('change', updateIssueLink);
-  byId('reportNote').addEventListener('input', updateIssueLink);
   byId('copyReportBtn').addEventListener('click', async () => {
     const report = reportText();
     const reports = load(questionReportsKey);

@@ -17,6 +17,8 @@ const code = [
   section('practiceSessionKey', 'presentActiveSession'),
   section('readSavedSession', 'paintResumeSession'),
   section('saveActiveSession', 'recordDailyAnswer'),
+  section('getExamPace', 'paintExamPace'),
+  section('examComparisonStats', 'paintExamComparison'),
   section('updateClocks', 'stopClock')
 ].join('\n');
 
@@ -25,16 +27,18 @@ function harness() {
   const store = new Map();
   const questions = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   const context = {
-    localDay: () => '2026-12-25', Date: { now: () => now }, Math, JSON, Number, Boolean, Array, Object, Set, Map,
+    localDay: () => '2026-12-25', Date: class extends Date { static now() { return now; } },
+    Math, JSON, Number, Boolean, Array, Object, Set, Map,
     active: null, currentTab: 'home', lastOriginTab: 'home', examSize: 48, examDuration: 3600000,
     sessionKey: 'active', sessionsByModeKey: 'modes', questionDuration: 75000,
     questionById: new Map(questions.map(q => [q.id, q])),
+    modules: [{ id: 'functions' }, { id: 'geometry' }],
     window: { CSCA: { createBalancedMockDeck: () => questions.slice() } },
     load: key => store.has(key) ? JSON.parse(store.get(key)) : null,
     save: (key, value) => store.set(key, JSON.stringify(value)),
     nonNegativeInt: x => Number.isSafeInteger(x) && x >= 0 ? x : 0,
     shuffle: x => x.slice(), unlockCardScroll: () => {}, stopClock: () => {},
-    paintResumeSession: () => {}, paintClock: () => {}, clockLabel: String, byId: () => ({ textContent: '' }),
+    paintResumeSession: () => {}, paintClock: () => {}, paintExamPace: () => {}, clockLabel: String, byId: () => ({ textContent: '' }),
     finish: timeUp => { context.finished = timeUp; context.active = null; },
     presentActiveSession: restore => {
       context.resumeQuestionClock();
@@ -50,6 +54,42 @@ function harness() {
   vm.runInContext(code, context);
   return { c: context, questions, advance: ms => { now += ms; }, now: () => now };
 }
+
+test('темп сравнивает остаток времени с числом ещё не пройденных вопросов', () => {
+  const { c } = harness();
+  assert.equal(c.getExamPace(3600000, 3600000, 48, 0, 0).state, 'on-track');
+  assert.equal(c.getExamPace(3600000, 3500000, 48, 0, 0).state, 'behind');
+  const ahead = c.getExamPace(3600000, 3300000, 48, 5, 1);
+  assert.equal(ahead.state, 'ahead');
+  assert.equal(ahead.remaining, 42);
+  assert.equal(ahead.secondsEach, 78);
+  assert.equal(c.getExamPace(3600000, 100000, 48, 45, 3).state, 'complete');
+});
+
+test('сравнение включает прежние пробники и исключает обычные тренировки с таймером', () => {
+  const { c } = harness();
+  const old = { startedAt: 1, label: 'Пробный экзамен · 48 вопросов' };
+  const recent = { startedAt: 2, examMode: true };
+  const custom = { startedAt: 3, label: 'Своя тренировка', examMode: false };
+  assert.deepEqual(Array.from(c.comparisonExams([old, custom, recent])), [recent, old]);
+});
+
+test('сравнение учитывает пропуски в результате и измеряет время по ответам', () => {
+  const { c } = harness();
+  c.questionById.set('a', { module: 'functions', group: 'calculus' });
+  c.questionById.set('b', { module: 'functions', group: 'calculus' });
+  c.questionById.set('c', { module: 'geometry', group: 'vectors' });
+  const summary = c.examComparisonStats({ answers: [
+    { id: 'a', status: 'correct', elapsedMs: 20000 },
+    { id: 'b', status: 'wrong', elapsedMs: 40000 },
+    { id: 'c', status: 'skipped', elapsedMs: 10000 },
+    { id: 'old-id', status: 'unanswered', elapsedMs: 0 }
+  ] });
+  const overall = summary.overall;
+  assert.deepEqual([overall.correct, overall.total, overall.count, overall.totalMs], [1, 4, 2, 60000]);
+  assert.equal(summary.sections.get('geometry').total, 1);
+  assert.equal(summary.errorsByTopic.get('calculus'), 1);
+});
 
 test('обычная практика сохраняет остаток при выходе и возврате', () => {
   const { c, questions, advance, now } = harness();

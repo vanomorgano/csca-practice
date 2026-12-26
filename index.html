@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08090b">
   <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aNHo3EwJicLqWweo5kbISAKdhdsTEF4JMq/H/lb7fI4='; style-src 'self'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=43">
-  <link rel="stylesheet" href="style.css?v=43">
+  <link rel="manifest" href="manifest.json?v=48">
+  <link rel="stylesheet" href="style.css?v=48">
   <title>CSCA · Математика</title>
   <script>
     // Apply a newly installed layout only while the home screen is idle.
@@ -27,11 +29,11 @@
       });
     }
   </script>
-  <script defer src="questions.js?v=43"></script>
-  <script defer src="vocabulary.js?v=43"></script>
-  <script defer src="sync-config.js?v=43"></script>
-  <script defer src="sync.js?v=43"></script>
-  <script defer src="app.js?v=43"></script>
+  <script defer src="questions.js?v=48"></script>
+  <script defer src="vocabulary.js?v=48"></script>
+  <script defer src="sync-config.js?v=48"></script>
+  <script defer src="sync.js?v=48"></script>
+  <script defer src="app.js?v=48"></script>
 </head>
 <body>
   <div class="shell">
@@ -144,6 +146,14 @@
           <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">890</span> заданий</small></span>
           <span class="subject-pill">CSCA</span>
         </div>
+        <section class="panel official-sample-panel" aria-labelledby="officialSampleTitle">
+          <h2 class="section-title" id="officialSampleTitle">Официальный образец CSCA</h2>
+          <p class="panel-note">20 заданий на английском. В темах ниже есть ссылки на страницы оригинала с нужными номерами.</p>
+          <div class="official-sample-links">
+            <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=8" target="_blank" rel="noopener">Открыть задания ↗</a>
+            <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=15" target="_blank" rel="noopener">Ключ организатора ↗</a>
+          </div>
+        </section>
         <div class="topic-list" id="topics"></div>
       </section>
 
@@ -174,18 +184,21 @@
         </header>
         <section class="panel cloud-panel" aria-labelledby="cloudTitle">
           <h2 id="cloudTitle" class="section-title">Аккаунт и синхронизация</h2>
-          <p class="panel-note">Сохраняй прогресс в аккаунте для других устройств.</p>
-          <form id="cloudLoginForm">
-            <label for="cloudEmail">Электронная почта</label>
-            <input id="cloudEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-            <button type="submit" class="primary-button">Получить ссылку для входа</button>
-          </form>
-          <button type="button" class="secondary-button cloud-google" id="cloudGoogle">Войти через Google</button>
+          <p class="panel-note">Один прогресс на всех устройствах.</p>
+          <button type="button" class="primary-button cloud-google" id="cloudGoogle">Войти через Google</button>
+          <details id="cloudEmailOption" class="cloud-email-option">
+            <summary>Войти по электронной почте</summary>
+            <form id="cloudLoginForm">
+              <label for="cloudEmail">Электронная почта</label>
+              <input id="cloudEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+              <button type="submit" class="secondary-button">Получить ссылку для входа</button>
+            </form>
+          </details>
           <div id="cloudControls" hidden>
             <p id="cloudAccount"></p>
             <button type="button" class="secondary-button" id="cloudMerge" hidden>Объединить прогресс устройств</button>
-            <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
             <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
+            <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
             <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
           </div>
           <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
@@ -280,9 +293,17 @@
           <div class="progress-track" id="progress" role="progressbar" aria-label="Прогресс тренировки">
             <span id="bar"></span>
           </div>
+          <div id="examPace" class="exam-pace" hidden>
+            <strong id="examPaceLabel">По графику</strong>
+            <span id="examPaceDetail"></span>
+          </div>
 
           <div class="question-top">
-            <p id="qtopic" class="question-topic"></p>
+            <div id="qtopic" class="question-topic">
+              <button type="button" class="question-topic-link" id="questionTopicBtn"></button>
+              <span aria-hidden="true"> · </span>
+              <button type="button" class="question-topic-link" id="questionLessonBtn"></button>
+            </div>
             <p class="question-clock" id="questionClock">
               <span id="qTimerLabel">Темп</span>
               <strong id="qTimer" role="timer" aria-label="Темп на вопрос">01:15</strong>
@@ -495,7 +516,8 @@
     <label class="report-note-label">Подробности<textarea id="reportNote" rows="4" maxlength="800" placeholder="Напиши, что именно стоит проверить"></textarea></label>
     <p id="reportStatus" class="report-status" role="status" hidden></p>
     <pre id="reportCopyFallback" class="report-copy-fallback" hidden></pre>
-    <div class="report-actions"><button type="button" class="secondary-button" id="copyReportBtn">Скопировать описание</button><a class="primary-button" id="openIssueBtn" target="_blank" rel="noopener">Открыть форму сообщения <span aria-hidden="true">→</span></a></div>
+    <p class="dialog-note">Сообщения в GitHub публичные. Если хочешь добавить описание, скопируй его и вставь в форму вручную.</p>
+    <div class="report-actions"><button type="button" class="secondary-button" id="copyReportBtn">Скопировать описание</button><a class="primary-button" id="openIssueBtn" target="_blank" rel="noopener">Открыть GitHub <span aria-hidden="true">↗</span></a></div>
   </dialog>
 
   <dialog id="formulaPracticeDialog" aria-labelledby="formulaPracticeTitle">
@@ -534,6 +556,15 @@
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
     <p id="historyEmpty" class="dialog-note">Завершённые пробники будут сохраняться здесь на этом устройстве.</p>
+    <section id="examComparison" class="exam-comparison" aria-labelledby="examComparisonTitle" hidden>
+      <h3 id="examComparisonTitle">Сравнение пробников</h3>
+      <p class="dialog-note" id="examComparisonHint"></p>
+      <div id="examComparisonControls" class="exam-comparison-controls">
+        <label>Первый пробник<select id="examCompareFirst"></select></label>
+        <label>Второй пробник<select id="examCompareSecond"></select></label>
+      </div>
+      <div id="examComparisonResult" class="exam-comparison-result"></div>
+    </section>
     <div id="historyList" class="history-list"></div>
   </dialog>
 </body>

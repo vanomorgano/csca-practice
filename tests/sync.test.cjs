@@ -21,10 +21,10 @@ function harness({ revision = 1, baseline = 1 } = {}) {
   const ctx = {
     window: { CSCA_SYNC_CONFIG:{url:'https://example.supabase.co',publishableKey:'public'},
       addEventListener(type,fn) { events[type] = fn; } },
-    document: { visibilityState:'visible', getElementById:element, addEventListener(type,fn) { events[type] = fn; } },
+    document: { visibilityState:'visible', querySelector:() => null, getElementById:element, addEventListener(type,fn) { events[type] = fn; } },
     localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
     navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search:'', assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
-    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, confirm:() => true,
+    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, AbortController, confirm:() => true,
     setTimeout:fn => { timers.push(fn); return timers.length; }, clearTimeout(){}, setInterval(){},
     fetch: async (url, opts={}) => {
       requests.push({url,method:opts.method || 'GET',body:opts.body});
@@ -40,7 +40,7 @@ function harness({ revision = 1, baseline = 1 } = {}) {
     }
   };
   vm.runInNewContext(source,ctx);
-  return { events, element, get, put, requests, timers, get row() {return row;}, set row(v) {row=v;} };
+  return { events, element, get, put, requests, timers, ctx, get row() {return row;}, set row(v) {row=v;} };
 }
 test('first login never overwrites existing cloud without a choice', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
@@ -70,6 +70,9 @@ test('a different account cannot automatically receive local progress', async ()
   await h.events.DOMContentLoaded(); await settle();
   assert.equal(h.row,null);
   assert.match(h.element('cloudStatus').textContent,/другого аккаунта/);
+  assert.equal(h.element('cloudUpload').disabled,true);
+  h.element('cloudUpload').click(); await settle();
+  assert.equal(h.row,null);
 });
 test('a remote revision conflict never automatically overwrites cloud', async () => {
   const h=harness({revision:2,baseline:1}); await h.events.DOMContentLoaded(); await settle();
@@ -116,3 +119,37 @@ test('Google login uses the project and returns to the application', async () =>
   assert.equal(url.searchParams.get('provider'),'google');
   assert.equal(url.searchParams.get('redirect_to'),'https://example.com/csca-practice/');
 });
+
+test('a remote answer downloads automatically despite a changed device session', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const revision=h.row.revision;
+  h.put('cscaActiveSession',{ index:2 });
+  h.row={revision:revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaStats:JSON.stringify({done:28})}}};
+  h.events.online(); await settle();
+  assert.equal(h.events.reloaded,true);
+  const pending=h.get('cscaCloudPendingV1');
+  assert.equal(JSON.parse(pending.data.values.cscaStats).done,28);
+  assert.equal(JSON.parse(pending.data.values.cscaActiveSession).index,2);
+  assert.ok(pending.baseline.sharedHash);
+});
+
+test('device-only changes do not upload another cloud revision', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  const revision=h.row.revision;
+  h.put('cscaDailyPlan',{date:'2026-12-27'});
+  h.events.online(); await settle();
+  assert.equal(h.row.revision,revision);
+});
+
+test('remote progress waits while a training screen is open', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.row={revision:h.row.revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaStats:JSON.stringify({done:28})}}};
+  h.ctx.document.querySelector=()=>({});
+  h.events.online(); await settle();
+  assert.equal(h.events.reloaded,undefined);
+  assert.equal(h.get('cscaCloudPendingV1'),null);
+  h.ctx.document.querySelector=()=>null;
+  h.events.online(); await settle();
+  assert.equal(h.events.reloaded,true);
+});
+
