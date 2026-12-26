@@ -7,26 +7,39 @@ const { webcrypto, createHash } = require('node:crypto');
 const source = fs.readFileSync(require.resolve('../sync.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 async function settle() { for (let i=0;i<20;i++) await tick(); }
-function harness({ revision = 1, baseline = 1 } = {}) {
-  const values = new Map(), events = {}, elements = {}, requests = [], timers = [];
+function harness({ revision = 1, baseline = 1, sockets = false, signedOut = false, initial = {}, search = '' } = {}) {
+  const values = new Map(), events = {}, elements = {}, requests = [], timers = [], emitted = [], intervals = [];
   const put = (k,v) => values.set(k, JSON.stringify(v));
   const get = k => values.has(k) ? JSON.parse(values.get(k)) : null;
   const auth = { user: { id:'user-1', email:'test@example.com' }, access_token:'access', refresh_token:'refresh', expires_at: 9999999999 };
   put('cscaCloudAuthV1', auth);
   put('cscaStats', { done: 3 });
   if (baseline) put('cscaCloudBaselineV1', { user:'user-1', revision:baseline, hash:'old' });
+  if (signedOut) values.delete('cscaCloudAuthV1');
+  for (const [key,value] of Object.entries(initial)) put(key,value);
+  const connections = [];
+  class TestSocket {
+    constructor(url) { this.url=url; this.readyState=0; this.sent=[]; connections.push(this); }
+    open() { this.readyState=1; this.onopen?.(); }
+    send(data) { this.sent.push(JSON.parse(data)); }
+    receive(data) { this.onmessage?.({data:JSON.stringify(data)}); }
+    close() { this.readyState=3; this.onclose?.(); }
+  }
   let row = revision ? { revision, data:{ format:1, values:{ cscaStats:JSON.stringify({done:9}) } } } : null;
   const element = id => elements[id] ||= { hidden:false, textContent:'', value:'test@example.com',
     querySelector: () => ({ disabled:false }), addEventListener(type, fn) { this[type] = fn; } };
   const ctx = {
     window: { CSCA_SYNC_CONFIG:{url:'https://example.supabase.co',publishableKey:'public'},
-      addEventListener(type,fn) { events[type] = fn; } },
-    document: { visibilityState:'visible', querySelector:() => null, getElementById:element, addEventListener(type,fn) { events[type] = fn; } },
+      addEventListener(type,fn) { events[type] = fn; }, dispatchEvent(event) { emitted.push(event.type); events[event.type]?.(event); } },
+    document: { visibilityState:'visible', querySelector:() => null, getElementById:element, addEventListener(type,fn) { events[type] = fn; }, dispatchEvent(event) { emitted.push(event.type); events[event.type]?.(event); } },
     localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
-    navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search:'', assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
-    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, AbortController, confirm:() => true,
+    navigator: { onLine:true }, location:{ hash:'', origin:'https://example.com', pathname:'/csca-practice/', search, assign(url) { events.destination = url; }, reload() { events.reloaded = true; } },
+    history:{replaceState(){}}, crypto:webcrypto, TextEncoder, URL, URLSearchParams, Date, AbortController, btoa,
+    CustomEvent: class { constructor(type, options={}) { this.type=type; this.detail=options.detail; } },
+    confirm:() => true,
     setTimeout:(fn,delay) => { fn.delay=delay; timers.push(fn); return timers.length; },
-    clearTimeout(id){ if (timers[id-1]) timers[id-1].cancelled=true; }, setInterval(){},
+    clearTimeout(id){ if (timers[id-1]) timers[id-1].cancelled=true; },
+    setInterval(fn,delay){ intervals.push({fn,delay}); return intervals.length; }, clearInterval(id){ if(intervals[id-1]) intervals[id-1].cancelled=true; },
     fetch: async (url, opts={}) => {
       requests.push({url,method:opts.method || 'GET',body:opts.body});
       let result;
@@ -40,8 +53,9 @@ function harness({ revision = 1, baseline = 1 } = {}) {
       return { ok:true, text:async () => JSON.stringify(result) };
     }
   };
+  if (sockets) ctx.WebSocket = TestSocket;
   vm.runInNewContext(source,ctx);
-  return { events, element, get, put, requests, timers, ctx, get row() {return row;}, set row(v) {row=v;} };
+  return { events, element, get, put, requests, timers, emitted, intervals, connections, ctx, get row() {return row;}, set row(v) {row=v;} };
 }
 test('first login never overwrites existing cloud without a choice', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
@@ -56,8 +70,10 @@ test('first login creates cloud copy when it does not exist', async () => {
 test('first login on an empty device downloads the existing cloud copy', async () => {
   const h=harness({baseline:0}); h.put('cscaStats',{done:0});
   await h.events.DOMContentLoaded(); await settle();
-  assert.equal(h.events.reloaded,true);
-  assert.equal(h.get('cscaCloudPendingV1').baseline.revision,1);
+  assert.equal(h.events.reloaded,undefined);
+  assert.equal(h.get('cscaStats').done,9);
+  assert.equal(h.get('cscaCloudBaselineV1').revision,1);
+  assert.ok(h.emitted.includes('csca-cloud-applied'));
 });
 test('explicit merge keeps both independent counters and backups', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
@@ -113,12 +129,16 @@ test('cloud JSON field order does not change the progress fingerprint', async ()
 });
 test('Google login uses the project and returns to the application', async () => {
   const h=harness({baseline:0}); await h.events.DOMContentLoaded(); await settle();
-  h.element('cloudGoogle').click();
+  await h.element('cloudGoogle').click();
   const url=new URL(h.events.destination);
   assert.equal(url.origin,'https://example.supabase.co');
   assert.equal(url.pathname,'/auth/v1/authorize');
   assert.equal(url.searchParams.get('provider'),'google');
   assert.equal(url.searchParams.get('redirect_to'),'https://example.com/csca-practice/');
+  assert.equal(url.searchParams.get('code_challenge_method'),'s256');
+  const proof=h.get('cscaCloudPkceV1');
+  assert.ok(proof.verifier.length >= 43);
+  assert.equal(url.searchParams.get('code_challenge'),createHash('sha256').update(proof.verifier).digest('base64url'));
 });
 
 test('a remote answer downloads automatically despite a changed device session', async () => {
@@ -127,11 +147,11 @@ test('a remote answer downloads automatically despite a changed device session',
   h.put('cscaActiveSession',{ index:2 });
   h.row={revision:revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaStats:JSON.stringify({done:28})}}};
   h.events.online(); await settle();
-  assert.equal(h.events.reloaded,true);
-  const pending=h.get('cscaCloudPendingV1');
-  assert.equal(JSON.parse(pending.data.values.cscaStats).done,28);
-  assert.equal(JSON.parse(pending.data.values.cscaActiveSession).index,2);
-  assert.ok(pending.baseline.sharedHash);
+  assert.equal(h.events.reloaded,undefined);
+  assert.equal(h.get('cscaStats').done,28);
+  assert.equal(h.get('cscaActiveSession').index,2);
+  assert.ok(h.get('cscaCloudBaselineV1').sharedHash);
+  assert.ok(h.emitted.includes('csca-cloud-applied'));
 });
 
 test('device-only changes do not upload another cloud revision', async () => {
@@ -151,7 +171,9 @@ test('remote progress waits while a training screen is open', async () => {
   assert.equal(h.get('cscaCloudPendingV1'),null);
   h.ctx.document.querySelector=()=>null;
   h.events.online(); await settle();
-  assert.equal(h.events.reloaded,true);
+  assert.equal(h.events.reloaded,undefined);
+  assert.equal(h.get('cscaStats').done,28);
+  assert.ok(h.emitted.includes('csca-cloud-applied'));
 });
 
 test('network failure retries automatically and uploads the unsent answer', async () => {
@@ -205,3 +227,102 @@ test('an aborted long request releases the sync lock for manual retry', async ()
   assert.equal(h.element('cloudRetry').hidden,true);
 });
 
+
+test('private notifications fetch changes without periodic polling or page reload', async () => {
+  const h=harness({sockets:true}); await h.events.DOMContentLoaded(); await settle();
+  const ws=h.connections[0]; assert.ok(ws);
+  ws.open();
+  const join=ws.sent[0];
+  assert.equal(join.event,'phx_join');
+  assert.equal(join.topic,'realtime:csca-progress:user-1');
+  assert.equal(join.payload.config.private,true);
+  assert.equal(join.payload.access_token,'access');
+  ws.receive({topic:join.topic,event:'phx_reply',ref:'1',payload:{status:'ok'}});
+  await settle();
+  assert.deepEqual(h.intervals.map(x=>x.delay),[20000]); // connection heartbeat only
+  const before=h.requests.length;
+  h.row={revision:h.row.revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaStats:JSON.stringify({done:28})}}};
+  ws.receive({topic:'realtime:csca-progress:other',event:'broadcast',payload:{event:'progress_changed',payload:{revision:h.row.revision}}});
+  await settle(); assert.equal(h.requests.length,before);
+  ws.receive({topic:join.topic,event:'broadcast',payload:{event:'progress_changed',payload:{revision:h.row.revision}}});
+  await settle();
+  assert.equal(h.get('cscaStats').done,28);
+  assert.equal(h.events.reloaded,undefined);
+  const after=h.requests.length;
+  ws.receive({topic:join.topic,event:'broadcast',payload:{event:'progress_changed',payload:{revision:h.row.revision}}});
+  await settle(); assert.equal(h.requests.length,after);
+  h.ctx.document.visibilityState='hidden'; h.events.visibilitychange();
+  assert.equal(ws.readyState,3); assert.ok(h.intervals[0].cancelled);
+});
+
+test('private notes and reports are never newly uploaded', async () => {
+  const h=harness({revision:0,baseline:0});
+  h.put('cscaQuestionNotes',{'q1':'private note'});
+  h.put('cscaQuestionReports',[{text:'private report'}]);
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.row.data.values.cscaQuestionNotes,null);
+  assert.equal(h.row.data.values.cscaQuestionReports,null);
+  assert.equal(h.get('cscaQuestionNotes').q1,'private note');
+});
+
+test('sign out parks local data and hides it from the next account', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.put('cscaQuestionNotes',{'q1':'private note'});
+  const previous=h.get('cscaStats');
+  h.element('cloudLogout').click(); await settle();
+  assert.equal(h.get('cscaCloudAuthV1'),null);
+  assert.equal(h.get('cscaStats'),null);
+  assert.equal(h.get('cscaQuestionNotes'),null);
+  const vault=h.get('cscaCloudAccountVaultV1:user-1');
+  assert.deepEqual(JSON.parse(vault[0].data.values.cscaStats),previous);
+  assert.equal(JSON.parse(vault[0].data.values.cscaQuestionNotes).q1,'private note');
+  assert.equal(h.events.reloaded,true);
+});
+
+test('a returning account can recover its own parked copy after PKCE login', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.put('cscaQuestionNotes',{'q1':'private note'});
+  h.element('cloudLogout').click(); await settle();
+  const vault=h.get('cscaCloudAccountVaultV1:user-1');
+  const next=harness({signedOut:true,baseline:0,search:'?code=example',initial:{
+    cscaStats:{done:0}, 'cscaCloudAccountVaultV1:user-1':vault,
+    cscaCloudPkceV1:{verifier:'verifier',createdAt:Date.now()}
+  }});
+  const fetch=next.ctx.fetch;
+  next.ctx.fetch=async (url,options)=>{
+    if (url.includes('grant_type=pkce')) return {ok:true,text:async()=>JSON.stringify({
+      access_token:'access',refresh_token:'refresh',expires_at:9999999999,user:{id:'user-1',email:'test@example.com'}
+    })};
+    return fetch(url,options);
+  };
+  await next.events.DOMContentLoaded(); await settle();
+  assert.equal(next.get('cscaQuestionNotes').q1,'private note');
+  assert.equal(next.get('cscaCloudAccountVaultV1:user-1')[0].restored,true);
+  assert.equal(next.get('cscaCloudPkceV1'),null);
+});
+
+test('other tabs discard the previous account view on sign out', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.ctx.localStorage.removeItem('cscaCloudAuthV1');
+  h.events.storage({key:'cscaCloudAuthV1'});
+  assert.equal(h.events.reloaded,true);
+});
+
+test('background network failures do not start recurring retries', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.ctx.document.visibilityState='hidden';
+  h.ctx.fetch=async()=>{throw new TypeError('offline');};
+  await h.events.online(); await settle();
+  assert.equal(h.timers.filter(t=>t.delay===2000&&!t.cancelled).length,0);
+  assert.match(h.element('cloudStatus').textContent,/при возвращении/);
+});
+
+test('legacy cloud notes are not copied from the device into a new revision', async () => {
+  const h=harness(); await h.events.DOMContentLoaded(); await settle();
+  h.row.data.values.cscaQuestionNotes=JSON.stringify({old:'legacy'});
+  h.put('cscaQuestionNotes',{new:'private'});
+  h.put('cscaStats',{done:29});
+  h.events.online(); await settle();
+  assert.equal(h.row.data.values.cscaQuestionNotes,JSON.stringify({old:'legacy'}));
+  assert.equal(h.get('cscaQuestionNotes').new,'private');
+});

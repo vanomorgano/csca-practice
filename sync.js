@@ -8,7 +8,8 @@
   const sessionKey = 'cscaCloudAuthV1', baselineKey = 'cscaCloudBaselineV1';
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
   const ownerKey = 'cscaCloudOwnerV1';
-  const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode']);
+  const verifierKey = 'cscaCloudPkceV1';
+  const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode', 'cscaQuestionNotes', 'cscaQuestionReports']);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   const snapshot = () => ({ format: 1, values: Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])) });
@@ -79,8 +80,53 @@
     }
   } catch { /* The backup remains available if storage fails. */ }
 
+  // Keep a signed-out account's local copy separate from the next account.
+  // This protects the app UI on shared browsers; device access can still read storage.
+  const vaultKey = user => 'cscaCloudAccountVaultV1:' + user;
+  function vaultEntries(user) {
+    const vault = read(vaultKey(user));
+    if (Array.isArray(vault)) return vault.filter(entry => valid(entry?.data));
+    return valid(vault?.data) ? [vault] : [];
+  }
+  function parkLocal(user) {
+    if (!user) return;
+    const entries = vaultEntries(user);
+    const entry = { data: snapshot(), baseline: read(baselineKey),
+      backup: read(backupKey), mergeBackup: read('cscaCloudMergeBackupV1') };
+    if (entries.length && JSON.stringify(entries.at(-1).data) === JSON.stringify(entry.data)) {
+      entries[entries.length - 1] = { ...entry, restored: false };
+    } else entries.push(entry);
+    write(vaultKey(user), entries);
+    for (const key of [...keys, baselineKey, ownerKey, pendingKey, backupKey, 'cscaCloudMergeBackupV1']) {
+      localStorage.removeItem(key);
+    }
+  }
+  function restoreVault(user) {
+    const entries = vaultEntries(user);
+    const index = entries.findLastIndex(entry => !entry.restored);
+    if (index < 0) return false;
+    const vault = entries[index];
+    write(backupKey, snapshot());
+    for (const key of keys) {
+      const value = vault.data.values[key];
+      if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    }
+    if (vault.baseline?.user === user) write(baselineKey, vault.baseline);
+    else localStorage.removeItem(baselineKey);
+    write(ownerKey, user);
+    entries[index] = { ...vault, restored: true };
+    write(vaultKey(user), entries);
+    return true;
+  }
+  try {
+    const previousOwner = read(ownerKey) || read(baselineKey)?.user;
+    if (!read(sessionKey) && previousOwner) parkLocal(previousOwner);
+  } catch { /* Keep the original data if browser storage is unavailable. */ }
+
   let auth = read(sessionKey), busy = false, timer, lastCheck = 0, queuedCheck = false;
   let retryTimer = null, retryAttempt = 0, nextRetryAt = 0;
+  let socket = null, heartbeat = null, reconnect = null, joinTimeout = null;
+  let connectionGeneration = 0, reconnectAttempt = 0, deferredRemote = false;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
   function status(message) { if (byId('cloudStatus')) byId('cloudStatus').textContent = message; }
@@ -93,6 +139,7 @@
     if (!auth) byId('cloudRetry').hidden = true;
     const owner = read(ownerKey) || read(baselineKey)?.user;
     byId('cloudUpload').disabled = Boolean(auth && owner && owner !== auth.user?.id);
+    if (byId('cloudRestore')) byId('cloudRestore').hidden = !auth || !vaultEntries(auth.user.id).some(entry => !entry.restored);
   }
   async function digest(data, sharedOnly = false) {
     const included = sharedOnly ? keys.filter(key => !deviceKeys.has(key)) : keys;
@@ -127,14 +174,30 @@
     }
     return body ? JSON.parse(body) : null;
   }
+  const base64url = bytes => btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function makeChallenge() {
+    const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    write(verifierKey, { verifier, createdAt: Date.now() });
+    return challenge;
+  }
   function saveAuth(data) {
     if (!data?.user?.id || !data.access_token || !data.refresh_token) throw new Error('Войди снова.');
+    const owner = read(ownerKey) || read(baselineKey)?.user;
+    let changed = false;
+    if (owner && owner !== data.user.id) { parkLocal(owner); changed = true; }
+    const local = snapshot();
+    const hasSession = Boolean(parsed(local, 'cscaActiveSession', null) || parsed(local, 'cscaSessionsByMode', null));
+    const hasReports = (parsed(local, 'cscaQuestionReports', []) || []).length > 0;
+    if (!auth && !hasProgress(local) && !hasSession && !hasReports && restoreVault(data.user.id)) changed = true;
     auth = {
       access_token: data.access_token, refresh_token: data.refresh_token,
       expires_at: data.expires_at || Math.floor(Date.now()/1000) + (data.expires_in || 3600),
       user: { id: data.user.id, email: data.user.email }
     };
     write(sessionKey, auth);
+    if (changed) window.dispatchEvent(new CustomEvent('csca-cloud-applied'));
   }
   async function token() {
     if (!auth?.access_token || !auth?.refresh_token) throw new Error('Войди снова.');
@@ -159,7 +222,7 @@
   async function remote() {
     const user = auth?.user?.id;
     const access = await token();
-    const rows = await request('/rest/v1/csca_progress?select=revision,data', {}, access);
+    const rows = await request('/rest/v1/csca_progress?select=revision,data&user_id=eq.' + encodeURIComponent(user), {}, access);
     ensureAccount(user);
     return { row: rows[0] || null, access, user };
   }
@@ -176,27 +239,60 @@
         const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
       }) || ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
   }
-  function safeToReload() {
+  function safeToApply() {
     return !document.querySelector('#practiceView:not([hidden]), #englishView:not([hidden]), dialog[open]') &&
       !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   }
-  async function stageDownload(data, row, accessHash, user, automatic = false) {
+  async function stageDownload(data, row, accessHash, user, automatic = false, expectedShared = '') {
     ensureAccount(user);
-    if (automatic && !safeToReload()) {
+    if (automatic && !safeToApply()) {
+      deferredRemote = true;
       status('В облаке новый прогресс. Он загрузится после выхода из тренировки.');
       return;
     }
     const incoming = { format: data.format, values: { ...data.values } };
-    if (automatic) {
-      for (const key of deviceKeys) incoming.values[key] = localStorage.getItem(key);
+    for (const key of deviceKeys) {
+      const local = localStorage.getItem(key);
+      if (automatic || local !== null) incoming.values[key] = local;
     }
     const sharedHash = await digest(row.data, true);
     ensureAccount(user);
-    if (automatic && !safeToReload()) return;
+    if (automatic && !safeToApply()) { deferredRemote = true; return; }
+    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash };
+    if (automatic) {
+      // A user may have answered while the network or hash calculation was in flight.
+      const currentHash = await digest(snapshot(), true);
+      ensureAccount(user);
+      if (!safeToApply() || currentHash !== expectedShared) {
+        deferredRemote = true;
+        return;
+      }
+      const previous = snapshot();
+      write(backupKey, previous);
+      try {
+        for (const key of keys) {
+          if (deviceKeys.has(key)) continue;
+          const value = incoming.values[key];
+          if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+        }
+        write(baselineKey, baseline);
+        write(ownerKey, user);
+      } catch (error) {
+        for (const key of keys) {
+          try {
+            const value = previous.values[key];
+            if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+          } catch { /* The backup remains available. */ }
+        }
+        throw error;
+      }
+      deferredRemote = false;
+      window.dispatchEvent(new CustomEvent('csca-cloud-applied'));
+      status('Прогресс обновлён из облака.');
+      return;
+    }
     write(backupKey, snapshot());
-    write(pendingKey, { data: incoming, baseline: {
-      user, revision: row.revision, hash: accessHash, sharedHash
-    } });
+    write(pendingKey, { data: incoming, baseline });
     location.reload();
   }
   function showMerge(show) { if (byId('cloudMerge')) byId('cloudMerge').hidden = !show; }
@@ -207,6 +303,10 @@
   }
   function scheduleRetry(error) {
     clearRetry();
+    if (document.visibilityState === 'hidden') {
+      status('Прогресс сохранён на устройстве. Проверю облако при возвращении на сайт.');
+      return;
+    }
     const delay = [2000, 5000, 15000, 30000, 60000][Math.min(retryAttempt++, 4)];
     nextRetryAt = Date.now() + delay;
     status('Прогресс сохранён на устройстве. ' + error.message +
@@ -258,7 +358,7 @@
           write(ownerKey, user);
           status('Прогресс синхронизирован.'); return;
         }
-        if (!hasProgress(data)) return stageDownload(row.data, row, cloudHash, user, true);
+        if (!hasProgress(data)) return stageDownload(row.data, row, cloudHash, user, true, sharedHash);
         showMerge(true);
         status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return;
       }
@@ -270,7 +370,7 @@
             status('Прогресс синхронизирован.'); return;
           }
           if (hash === base.hash || (base.sharedHash && sharedHash === base.sharedHash)) {
-            return stageDownload(row.data, row, await digest(row.data), user, true);
+            return stageDownload(row.data, row, await digest(row.data), user, true, sharedHash);
           }
         }
         showMerge(false);
@@ -282,9 +382,13 @@
       }
     }
     const revision = (row?.revision || 0) + 1;
-    const body = JSON.stringify(row ? { revision, data } : { user_id: user, revision, data });
+    // Device-only data must never be newly uploaded. Preserve any legacy cloud
+    // values until the user explicitly chooses to replace them.
+    const cloudData = { format: 1, values: { ...data.values } };
+    for (const key of deviceKeys) cloudData.values[key] = row?.data?.values?.[key] ?? null;
+    const body = JSON.stringify(row ? { revision, data: cloudData } : { user_id: user, revision, data: cloudData });
     const result = row
-      ? await request('/rest/v1/csca_progress?revision=eq.' + row.revision, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body }, access)
+      ? await request('/rest/v1/csca_progress?revision=eq.' + row.revision + '&user_id=eq.' + encodeURIComponent(user), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body }, access)
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
     ensureAccount(user);
@@ -303,7 +407,99 @@
   }
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(check, 1000);
+    if (document.visibilityState === 'hidden') { timer = null; return; }
+    timer = setTimeout(() => { timer = null; check(); }, 1000);
+  }
+  // The socket only carries revision notifications. Data is fetched through the
+  // authenticated REST API, and messages never authorize a write by themselves.
+  function stopSocket() {
+    connectionGeneration++;
+    clearInterval(heartbeat); heartbeat = null;
+    clearTimeout(reconnect); reconnect = null;
+    clearTimeout(joinTimeout); joinTimeout = null;
+    const old = socket; socket = null;
+    if (old) { old.onclose = null; old.close(); }
+  }
+  function reconnectLater() {
+    if (!auth || document.visibilityState === 'hidden' || !navigator.onLine || reconnect) return;
+    const delay = [2000, 5000, 15000, 30000, 60000][Math.min(reconnectAttempt++, 4)];
+    reconnect = setTimeout(() => { reconnect = null; connectSocket(); }, delay);
+  }
+  async function connectSocket() {
+    if (!auth || !configured() || !navigator.onLine || document.visibilityState === 'hidden' ||
+        socket || typeof WebSocket === 'undefined') return;
+    const user = auth.user.id;
+    const generation = ++connectionGeneration;
+    try {
+      let access = await token();
+      ensureAccount(user);
+      if (generation !== connectionGeneration || document.visibilityState === 'hidden') return;
+      const url = new URL(config.url + '/realtime/v1/websocket');
+      url.protocol = 'wss:';
+      url.searchParams.set('apikey', config.publishableKey);
+      url.searchParams.set('vsn', '1.0.0');
+      const ws = new WebSocket(url.href);
+      socket = ws;
+      const topic = 'realtime:csca-progress:' + user;
+      let ref = 0, joined = false, awaitingHeartbeat = false;
+      const send = (event, payload, target = topic) => {
+        if (ws.readyState !== 1) return;
+        const id = String(++ref);
+        ws.send(JSON.stringify({ topic: target, event, payload, ref: id,
+          join_ref: target === topic ? '1' : null }));
+      };
+      const failed = () => {
+        if (socket !== ws) return;
+        stopSocket();
+        reconnectLater();
+      };
+      joinTimeout = setTimeout(failed, 15000);
+      ws.onopen = () => send('phx_join', {
+        config: { private: true, broadcast: { ack: false, self: false },
+          presence: { enabled: false }, postgres_changes: [] },
+        access_token: access
+      });
+      ws.onmessage = event => {
+        if (socket !== ws || typeof event.data !== 'string') return;
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.topic === 'phoenix' && message.event === 'phx_reply') {
+          awaitingHeartbeat = false; return;
+        }
+        if (message.topic !== topic) return;
+        if (message.event === 'phx_reply' && message.ref === '1') {
+          if (message.payload?.status !== 'ok') { failed(); return; }
+          joined = true; reconnectAttempt = 0;
+          clearTimeout(joinTimeout); joinTimeout = null;
+          // Recover changes missed while disconnected.
+          check();
+          heartbeat = setInterval(async () => {
+            if (socket !== ws) return;
+            if (awaitingHeartbeat) { failed(); return; }
+            awaitingHeartbeat = true;
+            send('heartbeat', {}, 'phoenix');
+            try {
+              const renewed = await token();
+              ensureAccount(user);
+              if (socket === ws && renewed !== access) {
+                send('access_token', { access_token: renewed });
+                access = renewed;
+              }
+            } catch { failed(); }
+          }, 20000);
+        } else if (joined && message.event === 'broadcast' &&
+          message.payload?.event === 'progress_changed') {
+          const revision = message.payload?.payload?.revision;
+          const base = read(baselineKey);
+          if (Number.isSafeInteger(revision) && (base?.user !== user || revision > base.revision)) {
+            deferredRemote = true;
+            check();
+          }
+        } else if (message.event === 'phx_error' || message.event === 'phx_close') failed();
+      };
+      ws.onclose = failed;
+      ws.onerror = failed;
+    } catch { if (generation === connectionGeneration) reconnectLater(); }
   }
   document.addEventListener('DOMContentLoaded', async () => {
     paint();
@@ -323,6 +519,23 @@
       status('Вход Google не завершён. Проверь настройки Google в Supabase и попробуй снова.');
       byId('statsBtn')?.click();
     }
+    if (query.has('code')) {
+      const code = query.get('code');
+      query.delete('code');
+      history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query.toString() : ''));
+      const proof = read(verifierKey);
+      localStorage.removeItem(verifierKey);
+      try {
+        if (!proof?.verifier || Date.now() - proof.createdAt > 10 * 60 * 1000) throw new Error('Войди через Google ещё раз.');
+        const result = await request('/auth/v1/token?grant_type=pkce', {
+          method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: proof.verifier })
+        });
+        saveAuth(result);
+        paint();
+        byId('statsBtn')?.click();
+      } catch { status('Не удалось завершить вход. Войди через Google ещё раз.'); }
+    }
+    // Older email links and sessions may still use the fragment flow.
     if (params.has('access_token')) {
       const access = params.get('access_token'), refresh = params.get('refresh_token');
       history.replaceState(null, '', location.pathname + location.search);
@@ -333,12 +546,23 @@
         byId('statsBtn')?.click();
       } catch { status('Не удалось завершить вход. Запроси новую ссылку.'); }
     }
-    byId('cloudGoogle').addEventListener('click', () => {
+    byId('cloudGoogle').addEventListener('click', async () => {
+      const button = byId('cloudGoogle');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+      const challenge = await makeChallenge();
       const redirect = location.origin + location.pathname.replace(/index\.html$/, '');
       const url = new URL(config.url + '/auth/v1/authorize');
       url.searchParams.set('provider', 'google');
       url.searchParams.set('redirect_to', redirect);
+      url.searchParams.set('code_challenge', challenge);
+      url.searchParams.set('code_challenge_method', 's256');
       location.assign(url.href);
+      } catch {
+        button.disabled = false;
+        status('Не удалось подготовить безопасный вход. Проверь доступ к хранилищу браузера.');
+      }
     });
     byId('cloudLoginForm').addEventListener('submit', event => {
       event.preventDefault();
@@ -371,27 +595,61 @@
       if (!confirm('Заменить прогресс этого устройства облачным? Локальная копия будет сохранена как резервная.')) return;
       await stageDownload(row.data, row, await digest(row.data), user);
     }));
+    byId('cloudRestore')?.addEventListener('click', () => guarded(async () => {
+      const user = auth?.user?.id;
+      if (!user || !confirm('Восстановить сохранённую на устройстве копию? Текущий прогресс будет заменён.')) return;
+      ensureAccount(user);
+      if (!restoreVault(user)) { status('Копия не найдена.'); return; }
+      window.dispatchEvent(new CustomEvent('csca-cloud-applied'));
+      status('Копия восстановлена. Проверяю облачный прогресс.');
+      schedule();
+    }));
     byId('cloudLogout').addEventListener('click', () => guarded(async () => {
       clearRetry();
-      const access = auth?.access_token;
+      stopSocket();
+      const access = auth?.access_token, user = auth?.user?.id;
+      // Do not discard local progress if the browser cannot save the private copy.
+      parkLocal(read(ownerKey) || read(baselineKey)?.user || user);
       auth = null;
       localStorage.removeItem(sessionKey);
       localStorage.removeItem(baselineKey);
       status('Выход выполнен. Прогресс на устройстве сохранён.');
       if (access) request('/auth/v1/logout?scope=local', { method: 'POST', keepalive: true }, access).catch(() => {});
+      location.reload();
     }));
     byId('cloudRetry').addEventListener('click', () => check(true));
-    if (auth) check();
+    if (auth) { check(); connectSocket(); }
   });
-  window.addEventListener('csca-progress-saved', event => { if (keys.includes(event.detail) && auth) schedule(); });
-  window.addEventListener('online', () => check(true));
-  window.addEventListener('focus', () => { if (Date.now() - lastCheck > 3000) check(true); });
+  window.addEventListener('csca-progress-saved', event => {
+    if (keys.includes(event.detail) && !deviceKeys.has(event.detail) && auth) schedule();
+  });
+  window.addEventListener('csca-view-idle', () => {
+    if (deferredRemote && auth) check();
+  });
+  window.addEventListener('online', () => { check(true); connectSocket(); });
+  window.addEventListener('offline', stopSocket);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' || !busy) check();
+    if (document.visibilityState === 'hidden') {
+      stopSocket();
+      clearRetry();
+      // Flush a pending local change if the browser still permits network work.
+      if (auth && timer) { clearTimeout(timer); timer = null; check(); }
+    } else {
+      check(true);
+      connectSocket();
+    }
+  });
+  document.addEventListener('focusout', () => {
+    if (deferredRemote) setTimeout(() => { if (safeToApply()) check(); }, 0);
   });
   window.addEventListener('storage', event => {
-    if (event.key === sessionKey) { auth = read(sessionKey); paint(); }
+    if (event.key === sessionKey) {
+      const previousUser = auth?.user?.id;
+      stopSocket(); auth = read(sessionKey);
+      // Other tabs may still hold the previous account's data in memory.
+      if (previousUser && previousUser !== auth?.user?.id) { location.reload(); return; }
+      paint();
+      if (auth) { check(); connectSocket(); }
+    }
   });
-  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10000);
 })();
-

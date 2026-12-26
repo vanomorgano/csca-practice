@@ -205,7 +205,12 @@
   }
 
   function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent('csca-progress-saved', { detail: key })); }
+    try {
+      const serialized = JSON.stringify(value);
+      if (localStorage.getItem(key) === serialized) return;
+      localStorage.setItem(key, serialized);
+      window.dispatchEvent(new CustomEvent('csca-progress-saved', { detail: key }));
+    }
     catch { /* The current session stays usable if storage is unavailable. */ }
   }
 
@@ -1329,6 +1334,7 @@
     }
     paintStats();
     window.scrollTo(0, 0);
+    window.dispatchEvent(new CustomEvent('csca-view-idle'));
     if (moveFocus) {
       const heading = tab === 'home' ? byId('homeTitle') : byId(tab + 'Title');
       if (heading) heading.focus({ preventScroll: true });
@@ -2239,17 +2245,9 @@
     window.addEventListener('offline', updateOfflineStatus);
     navigator.serviceWorker.addEventListener('controllerchange', updateOfflineStatus);
     updateOfflineStatus();
-    navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(registration => {
-      let lastUpdateCheck = Date.now();
-      const checkForUpdate = () => {
-        if (!navigator.onLine || Date.now() - lastUpdateCheck < 5 * 60 * 1000) return;
-        lastUpdateCheck = Date.now();
-        registration.update().catch(() => {});
-      };
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkForUpdate();
-      });
-      window.addEventListener('online', checkForUpdate);
+    navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then(() => {
+      // The browser checks for new workers on navigation. Do not refresh the UI
+      // or periodically request new versions while someone is studying.
       return navigator.serviceWorker.ready;
     }).then(() => {
       offlineCacheReady = true;
@@ -2535,6 +2533,62 @@
   window.addEventListener('pageshow', () => {
     if (document.visibilityState !== 'hidden' && !manualPaused) resumeQuestionClock();
   });
+
+  // Apply a cloud update in place. Never replace the screen during a session.
+  function replaceObject(target, source) {
+    for (const key of Object.keys(target)) delete target[key];
+    for (const [key, value] of Object.entries(source || {})) {
+      if (key !== '__proto__' && key !== 'constructor' && key !== 'prototype') target[key] = value;
+    }
+  }
+  function replaceSet(target, value, allowed) {
+    target.clear();
+    if (Array.isArray(value)) for (const item of value) if (allowed(item)) target.add(item);
+  }
+  window.addEventListener('csca-cloud-applied', () => {
+    const incoming = load(statsKey) || {};
+    stats.done = nonNegativeInt(incoming.done);
+    stats.correct = Math.min(stats.done, nonNegativeInt(incoming.correct));
+    stats.streak = nonNegativeInt(incoming.streak);
+    stats.lastDay = typeof incoming.lastDay === 'string' ? incoming.lastDay : '';
+    stats.byTopic = Object.fromEntries(Object.entries(incoming.byTopic || {})
+      .filter(([id]) => topicLookup.has(id)).map(([id, value]) => {
+        const done = nonNegativeInt(value?.done);
+        return [id, { done, correct: Math.min(done, nonNegativeInt(value?.correct)) }];
+      }));
+    const measured = load(timingStatsKey) || {};
+    timing.all = cleanTiming(measured.all);
+    timing.byTopic = Object.fromEntries(Object.entries(measured.byTopic || {})
+      .filter(([id]) => topicLookup.has(id)).map(([id, value]) => [id, cleanTiming(value)]));
+    const days = load(dailyStatsKey) || {};
+    replaceObject(dailyStats, Object.fromEntries(Object.entries(days).filter(([date, value]) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(date) && value && Number.isSafeInteger(value.done) &&
+      value.done >= 0 && Number.isSafeInteger(value.correct) && value.correct >= 0
+    ).map(([date, value]) => [date, { done: value.done, correct: Math.min(value.done, value.correct) }])));
+    const notes = load(questionNotesKey) || {};
+    replaceObject(questionNotes, Object.fromEntries(Object.entries(notes)
+      .filter(([id, value]) => questionById.has(id) && typeof value === 'string')
+      .map(([id, value]) => [id, value.slice(0, 500)])));
+    replaceSet(mistakes, load(mistakesKey), id => questionById.has(id));
+    replaceSet(deferred, load(deferredKey), id => questionById.has(id));
+    replaceSet(favorites, load(favoritesKey), id => questionById.has(id));
+    replaceSet(formulaFavorites, load(formulaFavoritesKey), id => formulaCards.some(card => card.id === id));
+    const review = load(reviewKey) || {};
+    replaceObject(reviewSchedule, Object.fromEntries(Object.entries(review).filter(([id, value]) =>
+      questionById.has(id) && value && typeof value === 'object')));
+    const history = load(examHistoryKey);
+    examHistory.splice(0, examHistory.length, ...(Array.isArray(history) ? history.filter(entry =>
+      entry && Number.isFinite(entry.startedAt) && Array.isArray(entry.answers) &&
+      entry.answers.every(answer => answer && typeof answer.id === 'string')) : []));
+    wordStats = readWordStats();
+    wordReview = readWordReview();
+    paintStats();
+    paintDeferred();
+    paintFavorites();
+    paintHistory();
+    paintWordHome();
+  });
+  document.addEventListener('close', () => window.dispatchEvent(new CustomEvent('csca-view-idle')), true);
 
   for (const module of modules) {
     for (const group of module.groups) {

@@ -5,35 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08090b">
   <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aNHo3EwJicLqWweo5kbISAKdhdsTEF4JMq/H/lb7fI4='; style-src 'self'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=49">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="manifest" href="manifest.json?v=50">
+  <link rel="stylesheet" href="style.css?v=50">
   <title>CSCA · Математика</title>
-  <script>
-    // Apply a newly installed layout only while the home screen is idle.
-    if ('serviceWorker' in navigator) {
-      let hadController = Boolean(navigator.serviceWorker.controller);
-      let reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        const home = document.getElementById('homeTab');
-        if (hadController && !reloading && home && !home.hidden && !document.querySelector('dialog[open]')) {
-          reloading = true;
-          location.reload();
-        }
-        hadController = true;
-      });
-    }
-  </script>
-  <script defer src="questions.js?v=49"></script>
-  <script defer src="vocabulary.js?v=49"></script>
-  <script defer src="sync-config.js?v=49"></script>
-  <script defer src="sync.js?v=49"></script>
-  <script defer src="app.js?v=49"></script>
+  <script defer src="questions.js?v=50"></script>
+  <script defer src="vocabulary.js?v=50"></script>
+  <script defer src="sync-config.js?v=50"></script>
+  <script defer src="sync.js?v=50"></script>
+  <script defer src="app.js?v=50"></script>
 </head>
 <body>
   <div class="shell">
@@ -199,6 +184,7 @@
             <button type="button" class="secondary-button" id="cloudMerge" hidden>Объединить прогресс устройств</button>
             <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
             <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
+            <button type="button" class="secondary-button" id="cloudRestore" hidden>Восстановить копию на устройстве</button>
             <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
           </div>
           <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
