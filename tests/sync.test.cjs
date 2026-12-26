@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { webcrypto, createHash } = require('node:crypto');
+const dailyPlans = require('../daily-plan.js');
 const source = fs.readFileSync(require.resolve('../sync.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 async function settle() { for (let i=0;i<20;i++) await tick(); }
@@ -29,7 +30,7 @@ function harness({ revision = 1, baseline = 1, sockets = false, signedOut = fals
   const element = id => elements[id] ||= { hidden:false, textContent:'', value:'test@example.com',
     querySelector: () => ({ disabled:false }), addEventListener(type, fn) { this[type] = fn; } };
   const ctx = {
-    window: { CSCA_SYNC_CONFIG:{url:'https://example.supabase.co',publishableKey:'public'},
+    window: { CSCADailyPlan:dailyPlans, CSCA_SYNC_CONFIG:{url:'https://example.supabase.co',publishableKey:'public'},
       addEventListener(type,fn) { events[type] = fn; }, dispatchEvent(event) { emitted.push(event.type); events[event.type]?.(event); } },
     document: { visibilityState:'visible', querySelector:() => null, getElementById:element, addEventListener(type,fn) { events[type] = fn; }, dispatchEvent(event) { emitted.push(event.type); events[event.type]?.(event); } },
     localStorage: { getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,String(v)), removeItem:k => values.delete(k) },
@@ -157,9 +158,149 @@ test('a remote answer downloads automatically despite a changed device session',
 test('device-only changes do not upload another cloud revision', async () => {
   const h=harness(); await h.events.DOMContentLoaded(); await settle();
   const revision=h.row.revision;
-  h.put('cscaDailyPlan',{date:'2026-12-27'});
+  h.put('cscaActiveSession',{index:2});
   h.events.online(); await settle();
   assert.equal(h.row.revision,revision);
+});
+
+const plan = (completed = [], changes = {}) => ({
+  date:'2026-12-26', completed, plan:{focusTopicId:'sets',practiceTopicId:'sequences',
+    reviewIds:['q2','q1'],wordDeck:'general',...changes}
+});
+test('a completed daily task reaches another device without replacing its other data', async () => {
+  const phone=harness(); await phone.events.DOMContentLoaded(); await settle();
+  phone.put('cscaDailyPlan',plan(['review']));
+  phone.events['csca-progress-saved']({detail:'cscaDailyPlan'});
+  phone.timers.findLast(t=>t.delay===1000&&!t.cancelled)(); await settle();
+  assert.deepEqual(JSON.parse(phone.row.data.values.cscaDailyPlan).completed,['review']);
+  const tablet=harness({baseline:0,initial:{cscaStats:phone.get('cscaStats'),cscaDailyPlan:plan()}});
+  tablet.row=structuredClone(phone.row);
+  await tablet.events.DOMContentLoaded(); await settle();
+  assert.deepEqual(tablet.get('cscaDailyPlan').completed,['review']);
+  assert.ok(tablet.emitted.includes('csca-daily-plan-applied'));
+  assert.deepEqual(tablet.get('cscaStats'),phone.get('cscaStats'));
+});
+
+test('different daily plans never mark an unrelated task complete', () => {
+  const local=plan(['focus'],{focusTopicId:'sets'});
+  const cloud=plan(['focus','practice'],{focusTopicId:'trig',practiceTopicId:'vectors'});
+  const merged=dailyPlans.merge(local,cloud);
+  assert.deepEqual(merged.completed,['focus','practice']);
+  assert.equal(merged.plan.focusTopicId,'trig');
+  assert.ok(merged.completionKeys.focus.includes(dailyPlans.taskKey(local,'focus')));
+  const again=dailyPlans.merge(plan(['focus']),merged);
+  assert.ok(again.completionKeys.focus.includes(dailyPlans.taskKey(local,'focus')));
+  assert.equal(again.plan.focusTopicId,'trig');
+});
+
+test('completed work on different tasks is visible even when the plans differ', () => {
+  const merged=dailyPlans.merge(plan(['review'],{reviewIds:['q1']}),
+    plan(['focus'],{reviewIds:['q3'],focusTopicId:'trig'}));
+  assert.deepEqual(merged.completed,['review','focus']);
+  assert.deepEqual(merged.plan.reviewIds,['q1']);
+  assert.equal(merged.plan.focusTopicId,'trig');
+  assert.deepEqual(dailyPlans.merge(merged,merged).completed,merged.completed);
+});
+
+test('same-plan completions combine, while resets and new days stay separate', () => {
+  const merged=dailyPlans.merge(plan(['review']),plan(['focus'],{reviewIds:['q1','q2']}));
+  assert.deepEqual(merged.completed,['review','focus']);
+  const reset={...plan(),resetAt:123};
+  assert.deepEqual(dailyPlans.merge(reset,plan(['review'])).completed,[]);
+  assert.equal(dailyPlans.merge({...plan(),date:'2026-12-9'},plan()).date,'2026-12-26');
+  assert.equal(dailyPlans.valid({...plan(),date:'2026-02-31'}),false);
+});
+
+test('a remote daily plan waits until the training screen closes', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  const cloud=plan(['review']);
+  h.row={revision:h.row.revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaDailyPlan:JSON.stringify(cloud)}}};
+  let training=true;
+  h.ctx.document.querySelector=selector=>training && selector.includes('#practiceView') ? {} : null;
+  h.events['csca-view-active'](); h.events.online(); await settle();
+  assert.deepEqual(h.get('cscaDailyPlan').completed,[]);
+  training=false; h.events['csca-view-idle'](); await settle();
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review']);
+});
+
+test('fast answer writes preserve the synchronized daily plan', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan(['review'])}}); await h.events.DOMContentLoaded(); await settle();
+  const before=h.requests.length;
+  h.put('cscaStats',{done:42}); h.events.online(); await settle();
+  assert.equal(h.requests.slice(before).filter(r=>r.method==='PATCH').length,1);
+  assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review']);
+  assert.equal(JSON.parse(h.row.data.values.cscaStats).done,42);
+});
+
+test('a concurrent daily-plan write retries and keeps both completions', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  let raced=false;
+  h.ctx.fetch=async (url,options)=>{
+    if (options?.method==='PATCH' && !raced) {
+      raced=true;
+      h.row={revision:h.row.revision+1,data:{...h.row.data,values:{...h.row.data.values,cscaDailyPlan:JSON.stringify(plan(['focus']))}}};
+    }
+    return fetch(url,options);
+  };
+  h.put('cscaDailyPlan',plan(['review']));
+  h.events.online(); await settle();
+  h.timers.findLast(t=>t.delay===1000&&!t.cancelled)(); await settle();
+  assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review','focus']);
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review','focus']);
+});
+
+test('a lost daily-plan write response is recovered without duplicating completion', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  h.ctx.fetch=async (url,options)=>{
+    const result=await fetch(url,options);
+    if (options?.method==='PATCH') throw new TypeError('response lost');
+    return result;
+  };
+  h.put('cscaDailyPlan',plan(['review'])); h.events.online(); await settle();
+  const revision=h.row.revision;
+  h.ctx.fetch=fetch;
+  h.timers.findLast(t=>t.delay===2000&&!t.cancelled)(); await settle();
+  assert.equal(h.row.revision,revision);
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review']);
+});
+
+test('answer statistics and daily completion synchronize together', async () => {
+  const phone=harness({initial:{cscaDailyPlan:plan()}}); await phone.events.DOMContentLoaded(); await settle();
+  phone.put('cscaStats',{done:28});
+  phone.put('cscaDailyPlan',plan(['review']));
+  phone.events.online(); await settle();
+  const tablet=harness({baseline:0,initial:{cscaStats:{done:3},cscaDailyPlan:plan()}});
+  tablet.row=structuredClone(phone.row);
+  await tablet.events.DOMContentLoaded(); await settle();
+  // A new device with independent progress must not silently overwrite either copy.
+  assert.equal(tablet.get('cscaStats').done,3);
+  assert.match(tablet.element('cloudStatus').textContent,/Объедини/);
+  const returning=harness({initial:{cscaStats:{done:3},cscaDailyPlan:plan()}});
+  await returning.events.DOMContentLoaded(); await settle();
+  returning.row=structuredClone(phone.row);
+  returning.events.online(); await settle();
+  assert.equal(returning.get('cscaStats').done,28);
+  assert.deepEqual(returning.get('cscaDailyPlan').completed,['review']);
+});
+
+test('a local completion made during a request is never replaced by its older snapshot', async () => {
+  const h=harness({initial:{cscaDailyPlan:plan()}}); await h.events.DOMContentLoaded(); await settle();
+  const fetch=h.ctx.fetch;
+  let changed=false;
+  h.ctx.fetch=async (url,options)=>{
+    const response=await fetch(url,options);
+    if (options?.method==='PATCH' && !changed) {
+      changed=true;
+      h.put('cscaDailyPlan',plan(['review','focus']));
+    }
+    return response;
+  };
+  h.put('cscaDailyPlan',plan(['review'])); h.events.online(); await settle();
+  assert.deepEqual(h.get('cscaDailyPlan').completed,['review','focus']);
+  h.timers.findLast(t=>t.delay===1000&&!t.cancelled)(); await settle();
+  assert.deepEqual(JSON.parse(h.row.data.values.cscaDailyPlan).completed,['review','focus']);
 });
 
 test('remote progress waits while a training screen is open', async () => {

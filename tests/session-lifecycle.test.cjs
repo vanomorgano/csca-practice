@@ -30,10 +30,10 @@ function harness() {
     localDay: () => '2026-12-25', Date: class extends Date { static now() { return now; } },
     Math, JSON, Number, Boolean, Array, Object, Set, Map,
     active: null, currentTab: 'home', lastOriginTab: 'home', examSize: 48, examDuration: 3600000,
-    sessionKey: 'active', sessionsByModeKey: 'modes', questionDuration: 75000,
+    sessionKey: 'active', sessionsByModeKey: 'modes', dailyPlanKey: 'daily', questionDuration: 75000,
     questionById: new Map(questions.map(q => [q.id, q])),
     modules: [{ id: 'functions' }, { id: 'geometry' }],
-    window: { CSCA: { createBalancedMockDeck: () => questions.slice() } },
+    window: { CSCADailyPlan: require('../daily-plan.js'), CSCA: { createBalancedMockDeck: () => questions.slice() } },
     load: key => store.has(key) ? JSON.parse(store.get(key)) : null,
     save: (key, value) => store.set(key, JSON.stringify(value)),
     nonNegativeInt: x => Number.isSafeInteger(x) && x >= 0 ? x : 0,
@@ -164,10 +164,29 @@ test('разные режимы сохраняются независимо и �
 
 test('дневное повторение восстанавливается после изменения списка', () => {
   const { c, questions } = harness();
+  c.save('daily', { date:'2026-12-25', plan:{ reviewIds:['a','b','c'] }, completed:[] });
   c.start(questions, 'Повторение', false, 'home', { dailyPlanTaskId: 'review' });
   c.pauseQuestionClock(); c.saveActiveSession(); c.active = null;
   c.start(questions.slice(1), 'Повторение', false, 'home', { dailyPlanTaskId: 'review' });
   assert.equal(c.active.deck.length, 3);
+});
+
+test('старая дневная сессия восстанавливается только для своей темы', () => {
+  const { c, questions } = harness();
+  c.save('daily', { date:'2026-12-25', plan:{ reviewIds:['a','b','c'] }, completed:[] });
+  c.start(questions, 'Повторение', false, 'home', { dailyPlanTaskId:'review' });
+  c.saveActiveSession();
+  const old=c.load('active');
+  old.modeKey=JSON.stringify(['daily','2026-12-25','review']);
+  delete old.dailyPlanTaskKey;
+  c.save('modes',{[old.modeKey]:old});
+  c.save('active',null); c.active=null;
+  c.start(questions.slice(1), 'Повторение', false, 'home', { dailyPlanTaskId:'review' });
+  assert.equal(c.active.deck.length,3);
+  c.active=null;
+  c.save('daily', { date:'2026-12-25', plan:{ reviewIds:['b','c'] }, completed:[] });
+  c.start(questions.slice(1), 'Повторение', false, 'home', { dailyPlanTaskId:'review' });
+  assert.equal(c.active.deck.length,2);
 });
 
 test('повреждённые сохранения не загружаются', () => {

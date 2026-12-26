@@ -433,7 +433,9 @@
     const cards = reviewItems.concat(freshItems).slice(0, Math.min(10, deckItems.length));
     if (!cards.length) return;
 
-    wordSession = { deck, cards, index: 0, correct: 0, missedIds: [], judged: false, dailyPlanTaskId };
+    wordSession = { deck, cards, index: 0, correct: 0, missedIds: [], judged: false, dailyPlanTaskId,
+      dailyPlanDate: dailyPlanTaskId ? localDay() : null,
+      dailyPlanTaskKey: dailyPlanTaskId ? window.CSCADailyPlan.taskKey(load(dailyPlanKey), dailyPlanTaskId) : null };
     active = null;
     stopClock();
     document.querySelectorAll('.app-tab').forEach(tab => { tab.hidden = true; });
@@ -469,7 +471,9 @@
     byId('wordResultCard').hidden = !finished;
     if (finished) {
       if (wordSession.dailyPlanTaskId) {
-        markDailyPlanTaskComplete(wordSession.dailyPlanTaskId);
+        if (wordSession.dailyPlanDate === localDay()) {
+          markDailyPlanTaskComplete(wordSession.dailyPlanTaskId, wordSession.dailyPlanTaskKey);
+        }
         wordSession.dailyPlanTaskId = null;
       }
       const total = wordSession.cards.length;
@@ -782,7 +786,8 @@
 
   function practiceSessionKey(list, label, timed, options) {
     // Review pools can change after each answer. Their identity stays stable.
-    if (options.dailyPlanTaskId) return JSON.stringify(['daily', localDay(), options.dailyPlanTaskId]);
+    if (options.dailyPlanTaskId) return JSON.stringify(['daily', localDay(), options.dailyPlanTaskId,
+      window.CSCADailyPlan.taskKey(load(dailyPlanKey), options.dailyPlanTaskId)]);
     if (['Работа над ошибками', 'Умное повторение', 'Отложенные задания', 'Избранные задания'].includes(label)) {
       return JSON.stringify(['review', label]);
     }
@@ -798,8 +803,16 @@
   function start(list, label, timed = false, originTab = currentTab, options = {}) {
     if (!list.length) return;
     const modeKey = practiceSessionKey(list, label, timed, options);
-    const saved = readSavedSession(load(sessionsByModeKey)?.[modeKey] || null) || readSavedSession();
-    if (saved && (saved.modeKey === modeKey || (!saved.modeKey && options.dailyPlanTaskId && saved.dailyPlanTaskId === options.dailyPlanTaskId))) {
+    const sessions = load(sessionsByModeKey) || {};
+    const oldDailyKey = options.dailyPlanTaskId ? JSON.stringify(['daily', localDay(), options.dailyPlanTaskId]) : null;
+    const saved = readSavedSession(sessions[modeKey] || null) ||
+      (oldDailyKey ? readSavedSession(sessions[oldDailyKey] || null) : null) || readSavedSession();
+    const legacyDaily = saved && options.dailyPlanTaskId &&
+      saved.dailyPlanTaskId === options.dailyPlanTaskId &&
+      (!saved.dailyPlanDate || saved.dailyPlanDate === localDay()) &&
+      saved.dailyPlanTaskKey === window.CSCADailyPlan.taskKey(load(dailyPlanKey), options.dailyPlanTaskId) &&
+      (!saved.modeKey || saved.modeKey === JSON.stringify(['daily', localDay(), options.dailyPlanTaskId]));
+    if (saved && (saved.modeKey === modeKey || legacyDaily)) {
       save(sessionKey, { ...saved, deck: saved.deck.map(item => typeof item === 'string' ? item : item.id) });
       resumeSavedSession();
       return;
@@ -836,6 +849,7 @@
       questionPausedAt: null,
       responses: [],
       dailyPlanTaskId: options.dailyPlanTaskId || null,
+      dailyPlanTaskKey: options.dailyPlanTaskId ? window.CSCADailyPlan.taskKey(load(dailyPlanKey), options.dailyPlanTaskId) : null,
       dailyPlanDate: options.dailyPlanTaskId ? localDay() : null
     };
     presentActiveSession(false);
@@ -974,7 +988,15 @@
     if (!saved || !Array.isArray(saved.deck) || !saved.deck.length) return null;
     const deck = saved.deck.map(id => typeof id === 'string' ? questionById.get(id) : null);
     if (deck.some(item => !item) || !Number.isSafeInteger(saved.index) || saved.index < 0 || saved.index >= deck.length) return null;
-    return { ...saved, deck };
+    let dailyPlanTaskKey = saved.dailyPlanTaskKey;
+    if (!dailyPlanTaskKey && saved.dailyPlanTaskId) {
+      const id = saved.dailyPlanTaskId;
+      const plan = id === 'review' ? { reviewIds: deck.map(item => item.id) } :
+        id === 'focus' ? { focusTopicId: deck[0].group } :
+        id === 'practice' ? { practiceTopicId: deck[0].group } : null;
+      dailyPlanTaskKey = window.CSCADailyPlan.taskKey({ plan }, id);
+    }
+    return { ...saved, deck, dailyPlanTaskKey };
   }
 
   function savedPracticeSessions() {
@@ -1274,7 +1296,7 @@
         const date = new Date(startedAt);
         return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
       })();
-      if (sessionDay === localDay()) markDailyPlanTaskComplete(dailyPlanTaskId);
+      if (sessionDay === localDay()) markDailyPlanTaskComplete(dailyPlanTaskId, active.dailyPlanTaskKey);
     }
     if (active.modeKey) {
       const sessions = load(sessionsByModeKey) || {};
@@ -2002,7 +2024,7 @@
       reviewIds: currentDue.map(item => item.id),
       wordDeck: generalAccuracy <= technicalAccuracy ? 'general' : 'technical'
     };
-    if (!existingPlan) save(dailyPlanKey, { date: today, completed: Array.from(completed), plan });
+    if (!existingPlan) save(dailyPlanKey, { ...(saved?.date === today ? saved : {}), date: today, completed: Array.from(completed), plan });
     const firstTopic = groups.find(group => group.id === plan.focusTopicId) || suggestedFirst;
     const secondTopic = groups.find(group => group.id === plan.practiceTopicId) || suggestedSecond;
     const due = (Array.isArray(plan.reviewIds) ? plan.reviewIds : []).map(id => questionById.get(id)).filter(Boolean);
@@ -2035,12 +2057,20 @@
     byId('dailyPlanTitle').textContent = remaining ? 'План на сегодня · осталось ' + remaining : 'План на сегодня · выполнен';
   }
 
-  function markDailyPlanTaskComplete(taskId) {
+  function markDailyPlanTaskComplete(taskId, taskKey = null) {
     const today = localDay();
     const saved = load(dailyPlanKey);
     const completed = saved?.date === today && Array.isArray(saved.completed) ? saved.completed : [];
-    if (completed.includes(taskId)) return;
-    save(dailyPlanKey, { date: today, completed: [...completed, taskId], plan: saved?.date === today ? saved.plan : undefined });
+    if (saved?.date !== today) return;
+    const currentKey = window.CSCADailyPlan.taskKey(saved, taskId);
+    if (!taskKey) taskKey = currentKey; // Sessions saved by earlier versions.
+    if (!taskKey) return;
+    if (taskKey !== currentKey) {
+      const previous = saved.completionKeys?.[taskId] || [];
+      save(dailyPlanKey, { ...saved, completionKeys: { ...saved.completionKeys, [taskId]: [...new Set([...previous, taskKey])] } });
+    } else if (!completed.includes(taskId)) {
+      save(dailyPlanKey, { ...saved, completed: [...completed, taskId] });
+    }
   }
 
   function paintTopicStats() {
@@ -2130,7 +2160,7 @@
     save(dailyStatsKey, dailyStats);
     wordStats = { technical: { seen: 0, correct: 0 }, general: { seen: 0, correct: 0 } };
     save(wordStatsKey, wordStats);
-    save(dailyPlanKey, null);
+    save(dailyPlanKey, { date: localDay(), completed: [], resetAt: Date.now() });
 
     if (resetAll) {
       mistakes.clear();
@@ -2553,6 +2583,9 @@
     target.clear();
     if (Array.isArray(value)) for (const item of value) if (allowed(item)) target.add(item);
   }
+  window.addEventListener('csca-daily-plan-applied', () => {
+    if (!byId('homeTab').hidden) paintDailyPlan();
+  });
   window.addEventListener('csca-cloud-applied', () => {
     const incoming = load(statsKey) || {};
     stats.done = nonNegativeInt(incoming.done);

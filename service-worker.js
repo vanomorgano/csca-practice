@@ -1,18 +1,19 @@
 'use strict';
 
 const CACHE_PREFIX = 'csca-math-';
-const VERSION = 51;
+const VERSION = 52;
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=51',
-  './questions.js?v=51',
-  './vocabulary.js?v=51',
-  './app.js?v=51',
-  './sync-config.js?v=51',
-  './sync.js?v=51',
-  './manifest.json?v=51',
+  './style.css?v=52',
+  './questions.js?v=52',
+  './vocabulary.js?v=52',
+  './app.js?v=52',
+  './sync-config.js?v=52',
+  './daily-plan.js?v=52',
+  './sync.js?v=52',
+  './manifest.json?v=52',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',
@@ -22,7 +23,7 @@ const APP_SHELL = [
 const inScope = path => new URL(path, self.registration.scope);
 
 function isCurrentPage(html) {
-  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'sync.js', 'manifest.json']
+  return ['style.css', 'questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'daily-plan.js', 'sync.js', 'manifest.json']
     .every(file => html.includes(file + '?v=' + VERSION + '"'));
 }
 
@@ -93,7 +94,7 @@ self.addEventListener('fetch', event => {
 
   // Only application resources are cached. Other requests keep normal browser behaviour.
   const relativePath = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
+  if (!/^(?:style\.css|questions\.js|vocabulary\.js|app\.js|daily-plan\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
   event.respondWith((async () => {
     const cached = await cachedAsset(request);
     if (cached) return cached;

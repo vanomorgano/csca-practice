@@ -9,6 +9,7 @@
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
   const ownerKey = 'cscaCloudOwnerV1';
   const verifierKey = 'cscaCloudPkceV1';
+  const dailyPlanKey = 'cscaDailyPlan';
   const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode', 'cscaQuestionNotes', 'cscaQuestionReports']);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
@@ -127,7 +128,7 @@
   let retryTimer = null, retryAttempt = 0, nextRetryAt = 0;
   let socket = null, heartbeat = null, reconnect = null, joinTimeout = null;
   let connectionGeneration = 0, reconnectAttempt = 0, deferredRemote = false, notifiedRevision = 0;
-  let trainingSuspended = false;
+  let trainingSuspended = false, dailyPlanDeferred = false;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
   function status(message) {
@@ -238,7 +239,8 @@
   }
   const canWriteWithoutFullCopy = data => Boolean(data?.values) &&
     Object.keys(data.values).every(key => keys.includes(key)) &&
-    [...deviceKeys].every(key => data.values[key] == null);
+    [...deviceKeys].every(key => key === dailyPlanKey || data.values[key] == null);
+  const cloudPlan = data => data?.values?.[dailyPlanKey] ?? null;
   function cloudCopy(data, previous = null) {
     const result = { format: 1, values: { ...previous?.values, ...data.values } };
     for (const key of deviceKeys) result.values[key] = previous?.values?.[key] ?? null;
@@ -280,12 +282,12 @@
     const result = await request('/rest/v1/csca_progress?revision=eq.' + base.revision +
       '&user_id=eq.' + encodeURIComponent(user) + '&select=revision', {
       method: 'PATCH', headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ revision, data: cloudCopy(data) })
+      body: JSON.stringify({ revision, data: cloudCopy(data, { values: { [dailyPlanKey]: base.cloudDailyPlan } }) })
     }, access);
     ensureAccount(user);
     // A competing write won. Fall back to the full conflict resolution path.
     if (!result?.length) return false;
-    rememberBaseline({ user, revision, hash, sharedHash, safeFastWrite: true });
+    rememberBaseline({ ...base, user, revision, hash, sharedHash, safeFastWrite: true });
     status('Прогресс сохранён в облаке.');
     return true;
   }
@@ -324,7 +326,7 @@
     const sharedHash = await digest(row.data, true);
     ensureAccount(user);
     if (automatic && !safeToApply()) { deferredRemote = true; return; }
-    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash,
+    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
       safeFastWrite: canWriteWithoutFullCopy(row.data) };
     if (automatic) {
       // A user may have answered while the network or hash calculation was in flight.
@@ -421,7 +423,7 @@
         const cloudSharedHash = await digest(row.data, true);
         ensureAccount(user);
         if (hash === cloudHash || sharedHash === cloudSharedHash) {
-          rememberBaseline({ user, revision: row.revision, hash, sharedHash,
+          rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
             safeFastWrite: canWriteWithoutFullCopy(row.data) });
           status('Прогресс синхронизирован.'); return;
         }
@@ -433,7 +435,7 @@
         if (row && valid(row.data)) {
           const cloudSharedHash = await digest(row.data, true);
           if (sharedHash === cloudSharedHash) {
-            rememberBaseline({ user, revision: row.revision, hash, sharedHash,
+            rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
               safeFastWrite: canWriteWithoutFullCopy(row.data) });
             status('Прогресс синхронизирован.'); return;
           }
@@ -459,8 +461,62 @@
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
     ensureAccount(user);
-    rememberBaseline({ user, revision, hash, sharedHash, safeFastWrite: canWriteWithoutFullCopy(cloudData) });
+    rememberBaseline({ user, revision, hash, sharedHash, cloudDailyPlan: cloudPlan(cloudData), safeFastWrite: canWriteWithoutFullCopy(cloudData) });
     status('Прогресс сохранён в облаке.');
+  }
+  function parsePlan(raw) {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  async function syncDailyPlan() {
+    const user = auth?.user?.id, plans = window.CSCADailyPlan;
+    let base = read(baselineKey);
+    if (!plans || !user || base?.user !== user || (read(ownerKey) || user) !== user) return;
+    // Older versions kept plans on the device. Read the current copy once
+    // before enabling the small, revision-checked writes used below.
+    if (!Object.prototype.hasOwnProperty.call(base, 'cloudDailyPlan')) {
+      const { row } = await remote();
+      if (!row || row.revision !== base.revision || !valid(row.data)) return;
+      base = { ...base, cloudDailyPlan: cloudPlan(row.data), safeFastWrite: canWriteWithoutFullCopy(row.data) };
+      rememberBaseline(base);
+    }
+    const raw = localStorage.getItem(dailyPlanKey), cloudRaw = base.cloudDailyPlan;
+    if (raw === cloudRaw) { dailyPlanDeferred = false; return; }
+    const local = parsePlan(raw), cloud = parsePlan(cloudRaw);
+    // A device with an earlier local date must not replace a newer day's plan.
+    if (plans.valid(local) && plans.valid(cloud) && plans.dayNumber(local.date) < plans.dayNumber(cloud.date)) return;
+    const merged = plans.merge(local, cloud);
+    if (!merged) return;
+    if (!safeToApply()) { dailyPlanDeferred = true; return; }
+    const mergedRaw = JSON.stringify(merged);
+    if (mergedRaw !== cloudRaw) {
+      // The progress row is replaced as a whole by the API. Fetch it first
+      // and use its revision so concurrent answers cannot be overwritten.
+      const { row, access } = await remote();
+      ensureAccount(user);
+      if (!row || row.revision !== base.revision || !valid(row.data)) return;
+      if (localStorage.getItem(dailyPlanKey) !== raw || !safeToApply()) {
+        dailyPlanDeferred = true; queuedCheck = true; return;
+      }
+      const revision = row.revision + 1;
+      const data = { ...row.data, values: { ...row.data.values, [dailyPlanKey]: mergedRaw } };
+      const result = await request('/rest/v1/csca_progress?revision=eq.' + row.revision +
+        '&user_id=eq.' + encodeURIComponent(user) + '&select=revision', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ revision, data })
+      }, access);
+      ensureAccount(user);
+      if (!result?.length) { queuedCheck = true; return; }
+      rememberBaseline({ ...base, revision, cloudDailyPlan: mergedRaw, safeFastWrite: canWriteWithoutFullCopy(data) });
+    }
+    ensureAccount(user);
+    // Never replace a plan edited while the request was in flight.
+    if (localStorage.getItem(dailyPlanKey) !== raw || !safeToApply()) {
+      dailyPlanDeferred = true; queuedCheck = true; return;
+    }
+    dailyPlanDeferred = false;
+    if (raw !== mergedRaw) {
+      localStorage.setItem(dailyPlanKey, mergedRaw);
+      window.dispatchEvent(new CustomEvent('csca-daily-plan-applied'));
+    }
   }
   async function check(force = false) {
     if (!auth || !configured()) return;
@@ -468,7 +524,10 @@
     else if (Date.now() < nextRetryAt) return;
     if (!navigator.onLine) { status('Нет сети. Прогресс сохранён на устройстве и отправится после подключения.'); return; }
     if (busy) { queuedCheck = true; return; }
-    await guarded(async () => { if (!await fastCheck()) await upload(false); });
+    await guarded(async () => {
+      if (!await fastCheck()) await upload(false);
+      await syncDailyPlan();
+    });
   }
   function schedule() {
     clearTimeout(timer);
@@ -643,7 +702,10 @@
       });
     });
     byId('cloudUpload').addEventListener('click', () => {
-      if (confirm('Заменить облачный прогресс данными этого устройства?')) guarded(() => upload(true));
+      if (confirm('Заменить облачный прогресс данными этого устройства?')) guarded(async () => {
+        await upload(true);
+        await syncDailyPlan();
+      });
     });
     byId('cloudMerge')?.addEventListener('click', () => guarded(async () => {
       const { row, user } = await remote();
@@ -689,7 +751,7 @@
     if (auth) { check(); connectSocket(); }
   });
   window.addEventListener('csca-progress-saved', event => {
-    if (keys.includes(event.detail) && !deviceKeys.has(event.detail) && auth) schedule();
+    if (auth && (event.detail === dailyPlanKey || (keys.includes(event.detail) && !deviceKeys.has(event.detail)))) schedule();
   });
   window.addEventListener('csca-view-active', () => {
     trainingSuspended = true;
@@ -699,7 +761,7 @@
     if (trainingSuspended && !trainingOpen()) {
       trainingSuspended = false;
       if (auth) { check(); connectSocket(); }
-    } else if (deferredRemote && auth && safeToApply()) check();
+    } else if ((deferredRemote || dailyPlanDeferred) && auth && safeToApply()) check();
   });
   window.addEventListener('online', () => { check(true); connectSocket(); });
   window.addEventListener('offline', stopSocket);
@@ -715,7 +777,7 @@
     }
   });
   document.addEventListener('focusout', () => {
-    if (deferredRemote) setTimeout(() => { if (safeToApply()) check(); }, 0);
+    if (deferredRemote || dailyPlanDeferred) setTimeout(() => { if (safeToApply()) check(); }, 0);
   });
   window.addEventListener('storage', event => {
     if (event.key === sessionKey) {
@@ -725,6 +787,11 @@
       if (previousUser && previousUser !== auth?.user?.id) { location.reload(); return; }
       paint();
       if (auth) { check(); connectSocket(); }
+    } else if (event.key === dailyPlanKey && auth) {
+      if (safeToApply()) {
+        window.dispatchEvent(new CustomEvent('csca-daily-plan-applied'));
+        schedule();
+      } else dailyPlanDeferred = true;
     }
   });
 })();
