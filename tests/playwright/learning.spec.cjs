@@ -32,8 +32,17 @@ test('sets an exam date, draws functions and runs a separate speed mode', async 
     day.setDate(day.getDate() + 10);
     return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(x => String(x).padStart(2, '0')).join('-');
   });
+  await expect(page.locator('#examDate')).toBeHidden();
+  await expect(page.locator('#handoffPanel')).toBeHidden();
+  await page.locator('#statsBtn').click();
   await page.locator('#examDate').fill(date);
   await expect(page.locator('#examCountdown')).toContainText('До экзамена 10 дней');
+  await page.reload();
+  await expect(page.locator('#examDate')).toBeHidden();
+  await page.locator('#statsBtn').click();
+  await expect(page.locator('#examDate')).toHaveValue(date);
+  await page.locator('[data-tab="home"]').click();
+  await expect(page.locator('#examCountdown')).toBeHidden();
   await page.locator('#speedBtn').click();
   await expect(page.locator('#qcount')).toHaveText('1 / 10');
   await expect(page.locator('#examTimer')).toBeVisible();

@@ -601,3 +601,34 @@ test('training transfer is shared while the local resume pointer stays on its de
   assert.deepEqual(receiver.get('cscaTrainingTransfer'), checkpoint);
   assert.equal(receiver.get('cscaLocalTransfer'), null);
 });
+
+test('exam date travels between devices without overwriting an answer made in parallel', async () => {
+  const phone = harness({revision:0, baseline:0});
+  await phone.events.DOMContentLoaded(); await settle();
+  const mac = harness({baseline:0});
+  mac.put('cscaStats', {done:0});
+  mac.row = phone.row;
+  await mac.events.DOMContentLoaded(); await settle();
+
+  phone.put('cscaExamDate', '2027-03-13');
+  await phone.element('cloudRetry').click(); await settle();
+  assert.equal(JSON.parse(phone.row.data.values.cscaExamDate), '2027-03-13');
+
+  mac.put('cscaStats', {done:4});
+  mac.row = phone.row;
+  await mac.element('cloudRetry').click(); await settle();
+  assert.equal(mac.get('cscaExamDate'), '2027-03-13');
+  assert.equal(mac.get('cscaStats').done, 4);
+  await mac.element('cloudRetry').click(); await settle();
+  assert.equal(JSON.parse(mac.row.data.values.cscaStats).done, 4);
+  assert.equal(JSON.parse(mac.row.data.values.cscaExamDate), '2027-03-13');
+});
+
+test('a date can reach a device with unsynced progress without replacing that progress', async () => {
+  const h = harness({baseline:0});
+  h.row.data.values.cscaExamDate = JSON.stringify('2027-03-13');
+  await h.events.DOMContentLoaded(); await settle();
+  assert.equal(h.get('cscaExamDate'), '2027-03-13');
+  assert.equal(h.get('cscaStats').done, 3);
+  assert.equal(h.row.revision, 1);
+});

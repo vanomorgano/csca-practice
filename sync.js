@@ -11,6 +11,7 @@
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
   const ownerKey = 'cscaCloudOwnerV1';
   const verifierKey = 'cscaCloudPkceV1';
+  const examDateKey = 'cscaExamDate';
   const dailyPlanKey = 'cscaDailyPlan';
   const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode', 'cscaQuestionNotes', 'cscaQuestionReports','cscaLocalTransfer','cscaLearningSize']);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -141,7 +142,7 @@
   let retryTimer = null, retryAttempt = 0, nextRetryAt = 0;
   let socket = null, heartbeat = null, reconnect = null, joinTimeout = null;
   let connectionGeneration = 0, reconnectAttempt = 0, deferredRemote = false, notifiedRevision = 0;
-  let trainingSuspended = false, dailyPlanDeferred = false;
+  let trainingSuspended = false, dailyPlanDeferred = false, examDateDeferred = false;
   const byId = id => document.getElementById(id);
   const configured = () => Boolean(config.url && config.publishableKey);
   function status(message) {
@@ -254,6 +255,7 @@
   const canWriteWithoutFullCopy = data => Boolean(data?.values) &&
     Object.keys(data.values).every(key => keys.includes(key)) &&
     [...deviceKeys].every(key => key === dailyPlanKey || data.values[key] == null);
+  const examDate = data => data?.values?.[examDateKey] ?? null;
   const cloudPlan = data => data?.values?.[dailyPlanKey] ?? null;
   function cloudCopy(data, previous = null) {
     const result = { format: 1, values: { ...previous?.values, ...data.values } };
@@ -285,6 +287,7 @@
       const rows = await request('/rest/v1/csca_progress?select=revision&user_id=eq.' + encodeURIComponent(user), {}, access);
       ensureAccount(user);
       if (rows[0]?.revision !== base.revision) return false;
+      if (base.cloudExamDate === undefined) rememberBaseline({ ...base, cloudExamDate: examDate(data) });
       deferredRemote = notifiedRevision > base.revision;
       status('Прогресс синхронизирован.');
       return true;
@@ -302,7 +305,7 @@
     ensureAccount(user);
     // A competing write won. Fall back to the full conflict resolution path.
     if (!result?.length) return false;
-    rememberBaseline({ ...base, user, revision, hash, sharedHash, safeFastWrite: true });
+    rememberBaseline({ ...base, user, revision, hash, sharedHash, cloudExamDate: examDate(data), safeFastWrite: true });
     status('Прогресс сохранён в облаке.');
     return true;
   }
@@ -342,7 +345,7 @@
     const sharedHash = await digest(row.data, true);
     ensureAccount(user);
     if (automatic && !safeToApply()) { deferredRemote = true; return; }
-    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
+    const baseline = { user, revision: row.revision, hash: accessHash, sharedHash, cloudDailyPlan: cloudPlan(row.data), cloudExamDate: examDate(row.data),
       safeFastWrite: canWriteWithoutFullCopy(row.data) };
     if (automatic) {
       // A user may have answered while the network or hash calculation was in flight.
@@ -439,13 +442,13 @@
         const cloudSharedHash = await digest(row.data, true);
         ensureAccount(user);
         if (hash === cloudHash || sharedHash === cloudSharedHash) {
-          rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
+          rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data), cloudExamDate: examDate(row.data),
             safeFastWrite: canWriteWithoutFullCopy(row.data) });
           status('Прогресс синхронизирован.'); return;
         }
         if (!hasProgress(data)) return stageDownload(row.data, row, cloudHash, user, true, sharedHash);
         showMerge(true);
-        status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return;
+        status('На устройстве и в облаке есть разные данные. Объедини их или выбери копию вручную.'); return { row, access, user };
       }
       if (row?.revision !== base.revision) {
         let onlyCloudPlanChanged = false;
@@ -453,7 +456,7 @@
           const cloudSharedHash = await digest(row.data, true);
           ensureAccount(user);
           if (sharedHash === cloudSharedHash) {
-            rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data),
+            rememberBaseline({ user, revision: row.revision, hash, sharedHash, cloudDailyPlan: cloudPlan(row.data), cloudExamDate: examDate(row.data),
               safeFastWrite: canWriteWithoutFullCopy(row.data) });
             status('Прогресс синхронизирован.'); return;
           }
@@ -462,6 +465,12 @@
             return { row, access, user };
           }
           onlyCloudPlanChanged = cloudSharedHash === base.sharedHash;
+          if (!onlyCloudPlanChanged && base.cloudExamDate !== undefined && examDate(row.data) !== base.cloudExamDate) {
+            const previousCloud = { ...row.data, values: { ...row.data.values, [examDateKey]: base.cloudExamDate } };
+            if (await digest(previousCloud, true) === base.sharedHash) {
+              return { row, access, user };
+            }
+          }
         }
         if (!onlyCloudPlanChanged) {
           showMerge(false);
@@ -484,7 +493,7 @@
       : await request('/rest/v1/csca_progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body }, access);
     if (!result?.length) throw new Error('Данные изменились на другом устройстве. Повтори проверку.');
     ensureAccount(user);
-    rememberBaseline({ user, revision, hash, sharedHash, cloudDailyPlan: cloudPlan(cloudData), safeFastWrite: canWriteWithoutFullCopy(cloudData) });
+    rememberBaseline({ user, revision, hash, sharedHash, cloudDailyPlan: cloudPlan(cloudData), cloudExamDate: examDate(cloudData), safeFastWrite: canWriteWithoutFullCopy(cloudData) });
     status('Прогресс сохранён в облаке.');
   }
   function parsePlan(raw) {
@@ -500,7 +509,7 @@
     if (!latest && !Object.prototype.hasOwnProperty.call(base, 'cloudDailyPlan')) {
       const { row } = await remote();
       if (!row || row.revision !== base.revision || !valid(row.data)) return;
-      base = { ...base, cloudDailyPlan: cloudPlan(row.data), safeFastWrite: canWriteWithoutFullCopy(row.data) };
+      base = { ...base, cloudDailyPlan: cloudPlan(row.data), cloudExamDate: examDate(row.data), safeFastWrite: canWriteWithoutFullCopy(row.data) };
       rememberBaseline(base);
     }
     const raw = localStorage.getItem(dailyPlanKey);
@@ -542,6 +551,53 @@
       window.dispatchEvent(new CustomEvent('csca-daily-plan-applied'));
     }
   }
+  async function reconcileExamDate({ row, access, user }) {
+    ensureAccount(user);
+    if (!row || !valid(row.data)) return;
+    const base = read(baselineKey);
+    const owner = read(ownerKey) || base?.user;
+    if (owner && owner !== user) return;
+    const local = localStorage.getItem(examDateKey);
+    const cloud = examDate(row.data);
+    if (local === cloud && base?.cloudExamDate === cloud) { examDateDeferred = false; return; }
+    const previous = base?.cloudExamDate;
+    const pushLocal = base?.user === user && local !== null && local !== cloud &&
+      (previous === undefined ? cloud === null : local !== previous);
+    if (pushLocal) {
+      // Read and replace just this field under the same revision check as progress.
+      const revision = row.revision + 1;
+      const data = { ...row.data, values: { ...row.data.values, [examDateKey]: local } };
+      const result = await request('/rest/v1/csca_progress?revision=eq.' + row.revision +
+        '&user_id=eq.' + encodeURIComponent(user) + '&select=revision', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ revision, data })
+      }, access);
+      ensureAccount(user);
+      if (!result?.length) { queuedCheck = true; return true; }
+      // Leave the baseline intact until the next check reconciles progress.
+      queuedCheck = true;
+      return true;
+    }
+    if (!owner && local !== null) return;
+    if (cloud === null && previous === undefined) return;
+    if (!safeToApply()) { examDateDeferred = true; return; }
+    if (localStorage.getItem(examDateKey) !== local) { queuedCheck = true; return; }
+    examDateDeferred = false;
+    if (cloud === null) localStorage.removeItem(examDateKey);
+    else localStorage.setItem(examDateKey, cloud);
+    if (base?.user === user && previous !== undefined && cloud !== previous) {
+      const priorCloud = { ...row.data, values: { ...row.data.values, [examDateKey]: previous } };
+      if (await digest(priorCloud, true) === base.sharedHash &&
+          read(baselineKey)?.revision === base.revision) {
+        const hash = await digest(row.data);
+        const sharedHash = await digest(row.data, true);
+        ensureAccount(user);
+        rememberBaseline({ ...base, revision: row.revision, hash, sharedHash, cloudExamDate: cloud,
+          cloudDailyPlan: cloudPlan(row.data), safeFastWrite: canWriteWithoutFullCopy(row.data) });
+        queuedCheck = true;
+      }
+    }
+    window.dispatchEvent(new CustomEvent('csca-exam-date-applied'));
+  }
   async function check(force = false) {
     if (!auth || !configured()) return;
     if (force) clearRetry();
@@ -550,6 +606,7 @@
     if (busy) { queuedCheck = true; return; }
     await guarded(async () => {
       const latest = await fastCheck() ? null : await upload(false);
+      if (latest && await reconcileExamDate(latest)) return;
       await syncDailyPlan(latest);
     });
   }
@@ -785,7 +842,7 @@
     if (trainingSuspended && !trainingOpen()) {
       trainingSuspended = false;
       if (auth) { check(); connectSocket(); }
-    } else if ((deferredRemote || dailyPlanDeferred) && auth && safeToApply()) check();
+    } else if ((deferredRemote || dailyPlanDeferred || examDateDeferred) && auth && safeToApply()) check();
   });
   window.addEventListener('online', () => { check(true); connectSocket(); });
   window.addEventListener('offline', stopSocket);
@@ -801,7 +858,7 @@
     }
   });
   document.addEventListener('focusout', () => {
-    if (deferredRemote || dailyPlanDeferred) setTimeout(() => { if (safeToApply()) check(); }, 0);
+    if (deferredRemote || dailyPlanDeferred || examDateDeferred) setTimeout(() => { if (safeToApply()) check(); }, 0);
   });
   window.addEventListener('storage', event => {
     if (event.key === sessionKey) {

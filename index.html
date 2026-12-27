@@ -6,25 +6,25 @@
   <meta name="theme-color" content="#08090b">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=65"></script>
+  <script src="frame-guard.js?v=66"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=65">
-  <link rel="stylesheet" href="style.css?v=65">
+  <link rel="manifest" href="manifest.json?v=66">
+  <link rel="stylesheet" href="style.css?v=66">
   <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=65"></script>
-  <script defer src="sample-prototypes.js?v=65"></script>
-  <script defer src="questions.js?v=65"></script>
-  <script defer src="vocabulary.js?v=65"></script>
-  <script defer src="sync-config.js?v=65"></script>
-  <script defer src="daily-plan.js?v=65"></script>
-  <script defer src="past-papers.js?v=65"></script>
-  <script defer src="sync.js?v=65"></script>
-  <script defer src="learning-tools.js?v=65"></script>
-  <script defer src="app.js?v=65"></script>
+  <script defer src="session-questions.js?v=66"></script>
+  <script defer src="sample-prototypes.js?v=66"></script>
+  <script defer src="questions.js?v=66"></script>
+  <script defer src="vocabulary.js?v=66"></script>
+  <script defer src="sync-config.js?v=66"></script>
+  <script defer src="daily-plan.js?v=66"></script>
+  <script defer src="past-papers.js?v=66"></script>
+  <script defer src="sync.js?v=66"></script>
+  <script defer src="learning-tools.js?v=66"></script>
+  <script defer src="app.js?v=66"></script>
 </head>
 <body>
   <div class="shell">
@@ -55,10 +55,7 @@
         </section>
         <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
 
-        <section class="panel learning-panel" aria-label="Цель и продолжение">
-          <label for="examDate">Дата экзамена</label>
-          <input type="date" id="examDate">
-          <p id="examCountdown" class="panel-note"></p>
+        <section class="panel learning-panel" id="handoffPanel" aria-label="Перенос тренировки" hidden>
           <p id="handoffStatus" class="panel-note" role="status" hidden></p>
           <div id="handoffCard" hidden><button type="button" class="secondary-button" id="resumeHandoff">Продолжить с другого устройства</button><p id="handoffDetail" class="panel-note"></p></div>
         </section>
@@ -252,6 +249,11 @@
           <button type="button" class="row-button reset-open-button" id="resetProgressBtn">
             <span>Сбросить прогресс</span><span aria-hidden="true">↺</span>
           </button>
+        </section>
+        <section class="panel learning-panel" aria-label="Подготовка к экзамену">
+          <label for="examDate">Дата экзамена</label>
+          <input type="date" id="examDate">
+          <p id="examCountdown" class="panel-note"></p>
         </section>
         <section class="panel weekly-progress-panel" aria-labelledby="weeklyProgressTitle">
           <h2 id="weeklyProgressTitle" class="section-title">График прогресса</h2>

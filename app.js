@@ -2169,10 +2169,10 @@
     if (!byId('homeTab').hidden) {
       paintResumeSession();
       paintDailyPlan();
-      paintExamCountdown();
       paintHandoff();
     }
     if (!byId('profileTab').hidden) {
+      paintExamCountdown();
       paintWeeklyProgress();
       paintExamForecast();
       paintMistakeReasons();
@@ -2819,6 +2819,7 @@
     const own = load(localHandoffKey);
     const available = !!session && transfer.id !== own && transfer.expires > Date.now() && !byId('cloudControls').hidden;
     byId('handoffCard').hidden = !available;
+    byId('handoffPanel').hidden = !available && byId('handoffStatus').hidden;
     byId('handoffDetail').textContent = available ? session.label + ' · вопрос ' + (session.index + 1) + ' из ' + session.deck.length : '';
   }
 
@@ -2843,6 +2844,7 @@
     const status = byId('handoffStatus');
     status.textContent = 'Точка продолжения сохранена. Дождись сообщения об отправке прогресса в облако в профиле.';
     status.hidden = false;
+    paintHandoff();
   }
 
   function resumeHandoff() {
@@ -3302,6 +3304,15 @@
     target.clear();
     if (Array.isArray(value)) for (const item of value) if (allowed(item)) target.add(item);
   }
+  function refreshExamDate() {
+    byId('examDate').value = load(examDateKey) || '';
+    if (!byId('homeTab').hidden) paintDailyPlan();
+    if (!byId('profileTab').hidden) paintExamCountdown();
+  }
+  window.addEventListener('csca-exam-date-applied', refreshExamDate);
+  window.addEventListener('storage', event => {
+    if (event.key === examDateKey) refreshExamDate();
+  });
   window.addEventListener('csca-daily-plan-applied', () => {
     if (!byId('homeTab').hidden) paintDailyPlan();
   });
