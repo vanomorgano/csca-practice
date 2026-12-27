@@ -651,9 +651,6 @@
     const indexedTopics = new Set(pastPapers.sessions.flatMap(session => Object.keys(session.topics)));
     topicFilter.append(option('', 'Все темы'), ...[...topicLookup.values()]
       .filter(topic => indexedTopics.has(topic.id)).map(topic => option(topic.id, topic.translation)));
-    const total = pastPapers.sessions.reduce((sum, session) =>
-      sum + Object.values(session.topics).reduce((count, items) => count + items.length, 0), 0);
-    byId('pastPaperTotal').textContent = '· ' + total;
     topicFilter.addEventListener('change', renderPastPapers);
     renderPastPapers();
   }
