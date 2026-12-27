@@ -1,0 +1,19 @@
+{
+	"scripts": {
+		"test:unit": "node --test tests/*.test.cjs",
+		"test:webkit": "playwright test --project=webkit-desktop",
+		"test:webkit:iphone": "playwright test --project=webkit-iphone",
+		"test:e2e": "playwright test",
+		"appium:doctor": "appium driver doctor xcuitest",
+		"appium:server": "appium --address 127.0.0.1 --port 4723",
+		"test:ios:safari": "node tests/ios-safari-smoke.cjs",
+		"test:ios:pwa": "node tests/ios-pwa-home-screen.cjs"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.66.1",
+		"appium": "^4.1.0",
+		"appium-ios-remotexpc": "^6.2.13",
+		"appium-xcuitest-driver": "^13.13.1",
+		"webdriverio": "^9.33.1"
+	}
+}
