@@ -641,6 +641,42 @@
     showTab('home', true);
   }
 
+  function setupOfficialSampleCards() {
+    const container = byId('officialSampleCards');
+    const key = 'DBDDAB BCAA CDDBBB DDDC'.replace(/ /g, '');
+    const indexed = Object.entries(officialSampleIndex).flatMap(([topic, entries]) =>
+      entries.map(([number, page]) => ({ number, page, topic })));
+    for (const { number, page, topic } of indexed.sort((a, b) => a.number - b.number)) {
+      const card = create('article', 'official-question-card');
+      const title = create('h3', '', 'Задание ' + number);
+      card.append(title, create('p', 'panel-note', topicLookup.get(topic).translation));
+      const source = create('a', 'text-button', 'Открыть условие в PDF ↗');
+      source.href = officialMathSample + '#page=' + page;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      card.append(source);
+      const choices = create('div', 'official-answer-choices');
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-label', 'Ответ на задание ' + number);
+      const feedback = create('p', 'panel-note');
+      feedback.setAttribute('role', 'status');
+      feedback.textContent = 'Выбери ответ после чтения условия.';
+      for (const letter of 'ABCD') {
+        const button = create('button', 'secondary-button', letter);
+        button.type = 'button';
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => {
+          for (const other of choices.children) other.setAttribute('aria-pressed', String(other === button));
+          feedback.textContent = letter === key[number - 1] ?
+            'Верно! Ответ: ' + letter + '.' : 'Выбран ' + letter + '. По ключу организатора ответ: ' + key[number - 1] + '.';
+        });
+        choices.append(button);
+      }
+      card.append(choices, feedback);
+      container.append(card);
+    }
+  }
+
   function setupPastPapers() {
     const topicFilter = byId('pastPaperTopic');
     const option = (value, label) => {
@@ -668,8 +704,6 @@
       const group = create('section', 'past-paper-topic');
       const heading = create('div', 'past-paper-topic-heading');
       heading.append(create('h3', '', topic.translation));
-      heading.append(create('span', 'past-paper-topic-count', entries.length + ' ' +
-        russianCount(entries.length, 'карточка', 'карточки', 'карточек')));
       group.append(heading);
 
       const playable = pastPapers.prototypeDeck(questions, topic.id);
@@ -2745,6 +2779,7 @@
     }
   }
   renderReference();
+  setupOfficialSampleCards();
   setupPastPapers();
   renderTopics();
   renderCustomTopics();

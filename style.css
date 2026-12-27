@@ -1417,3 +1417,12 @@ html { scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 @media (max-width: 450px) {
   .exam-comparison-controls { grid-template-columns: minmax(0, 1fr); }
 }
+
+.official-cards-disclosure { margin-top: 20px; }
+.official-cards-disclosure > summary { cursor: pointer; color: var(--text); font-weight: 700; }
+.official-sample-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-top: 16px; }
+.official-question-card { border: 1px solid var(--border, #303036); border-radius: 20px; padding: 20px; min-width: 0; }
+.official-question-card h3 { margin: 0 0 8px; }
+.official-answer-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.official-answer-choices button { min-width: 0; min-height: 44px; padding: 8px; }
+.official-answer-choices button[aria-pressed="true"] { outline: 2px solid #9bc3ff; outline-offset: 2px; }
