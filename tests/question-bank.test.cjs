@@ -10,11 +10,12 @@ const sourcePath = path.join(__dirname, '..', 'questions.js');
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(require.resolve('../session-questions.js'), 'utf8'), context);
 vm.runInNewContext(fs.readFileSync(require.resolve('../past-papers.js'), 'utf8'), context);
+vm.runInNewContext(fs.readFileSync(require.resolve('../sample-prototypes.js'), 'utf8'), context);
 vm.runInNewContext(fs.readFileSync(sourcePath, 'utf8'), context, { filename: sourcePath });
 const { modules, questions, createBalancedMockDeck } = context.window.CSCA;
 
 test('the bank has 890 generated tasks from 89 families', () => {
-  const generated = questions.filter(question => !question.source);
+  const generated = questions.filter(question => !question.source && !question.prototype);
   assert.equal(generated.length, 890);
   assert.equal(new Set(generated.map(question => question.lesson)).size, 89);
 });
@@ -23,7 +24,7 @@ test('session questions occur once in the shared bank under their indexed topic'
   const { sessions, questionUrl } = context.window.CSCAPastPapers;
   const sessionQuestions = questions.filter(question => question.source && !question.source.official);
   assert.equal(sessionQuestions.length, 48);
-  assert.equal(questions.length, 958);
+  assert.equal(questions.length, 1018);
   const references = new Set();
   for (const question of sessionQuestions) {
     const { session, number } = question.source;
@@ -146,7 +147,7 @@ test('every task contains stepwise solution text', () => {
 
 test('difficulty describes the method shared by a family rather than the variant number', () => {
   const difficultyByFamily = new Map();
-  for (const question of questions.filter(question => !question.source)) {
+  for (const question of questions.filter(question => !question.source && !question.prototype)) {
     assert.ok(['easy', 'medium', 'hard'].includes(question.difficulty), question.id);
     if (difficultyByFamily.has(question.lesson)) {
       assert.equal(question.difficulty, difficultyByFamily.get(question.lesson), question.id);

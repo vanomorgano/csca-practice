@@ -1655,7 +1655,12 @@
     if (!topic) throw new Error('Не найдена тема для задания: ' + question.id);
     return { ...question, module: topic.module };
   });
-  const questions = [...generatedQuestions, ...sessionQuestions];
+  const prototypeQuestions = (window.CSCAPrototypeQuestions || []).map(question => {
+    const topic = topicLookup.get(question.group);
+    if (!topic) throw new Error('Не найдена тема прототипа: ' + question.id);
+    return { ...question, module: topic.module };
+  });
+  const questions = [...generatedQuestions, ...sessionQuestions, ...prototypeQuestions];
 
   function shuffleWith(items, random) {
     const result = items.slice();
@@ -1678,7 +1683,7 @@
 
       for (const group of groups) {
         const count = perGroup + (remainder-- > 0 ? 1 : 0);
-        const pool = generatedQuestions.filter(item => item.module === module.id && item.group === group.id);
+        const pool = [...generatedQuestions, ...prototypeQuestions].filter(item => item.module === module.id && item.group === group.id);
         if (pool.length < count) throw new Error('Недостаточно вопросов для пробника: ' + group.title);
         deck.push(...shuffleWith(pool, random).slice(0, count));
       }

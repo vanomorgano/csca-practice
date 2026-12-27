@@ -139,6 +139,7 @@ test('проверяет manifest, иконки и регистрацию Servic
     await page.goto('./index.html?offline-check=1');
     await expect(page.locator('#homeTab')).toBeVisible();
     await expect(page.locator('#homeTitle')).toContainText('CSCA');
+    expect(await page.evaluate(()=>window.CSCA.questions.filter(q=>q.prototype).length)).toBe(60);
   } finally {
     await page.context().setOffline(false);
   }
@@ -152,4 +153,47 @@ test('официальный образец работает в обычной �
   await expect(page.locator('#questionSource')).toContainText('Официальный источник');
   await page.screenshot({ path: '/private/tmp/csca-official-card.png' });
   await expect(page.locator('.past-paper-topic-count')).toHaveCount(0);
+});
+
+test('проходит все 60 новых карточек с переводом, решениями и сохранением результата', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const cards = await page.evaluate(() => {
+    const list = window.CSCA.questions.filter(q => q.prototype);
+    const now = Date.now();
+    localStorage.setItem('cscaActiveSession', JSON.stringify({
+      deck: list.map(q=>q.id), index: 0, label: 'Проверка 60 новых прототипов',
+      timed: false, examMode: false, examDeadline: null, durationMs: 0,
+      originTab: 'home', startedAt: now, savedAt: now, questionStartedAt: now,
+      questionDeadline: now+75000, questionPausedAt: now, locked: false,
+      answered: 0, correct: 0, skipped: 0, responses: []
+    }));
+    return list.map(q=>({ id:q.id,en:q.promptEn,ru:q.promptRu,answer:q.answer,number:q.inspiredBy.number }));
+  });
+  expect(cards).toHaveLength(60);
+  await page.reload();
+  await expect(page.locator('#bankCount')).toHaveText('1018');
+  await page.locator('#resumeSessionBtn').click();
+  for (const [index,card] of cards.entries()) {
+    await expect(page.locator('#qcount')).toHaveText((index+1)+' / 60');
+    await expect(page.locator('#questionSource')).toContainText('Авторский прототип');
+    await expect(page.locator('#questionSource a')).toHaveAttribute('href', /csca\.cn\/files\/.+#page=\d+$/);
+    await expect(page.locator('#choices .choice')).toHaveCount(4);
+    await page.locator('#translateBtn').click();
+    await expect(page.locator('#promptLanguage')).toHaveText('Вопрос на русском');
+    await expect(page.locator('#prompt')).not.toBeEmpty();
+    await page.locator('#translateBtn').click();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth);
+    expect(overflow, card.id+' горизонтальное переполнение').toBeLessThanOrEqual(1);
+    const button = page.locator('#choices .choice').filter({ has: page.locator('.choice-value') });
+    const choices = await button.evaluateAll(elements=>elements.map(el=>el.dataset.answer));
+    await button.nth(choices.indexOf(card.answer)).click();
+    await expect(page.locator('#feedback')).toContainText('Верно');
+    await page.locator('#solution summary').click();
+    await expect(page.locator('#solutionAnswer')).toContainText('Ответ:');
+    await expect(page.locator('#solutionText li')).toHaveCount(await page.evaluate(id=>window.CSCA.questions.find(q=>q.id===id).solution.length,card.id));
+    if ([0,24,54].includes(index)) await page.screenshot({path:testInfo.outputPath('prototype-'+card.number+'.png'),fullPage:true});
+    await page.locator('#nextBtn').click();
+  }
+  await expect(page.locator('#resultCorrect')).toHaveText('60');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('cscaStats')).done)).toBe(60);
 });

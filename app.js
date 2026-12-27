@@ -1514,9 +1514,15 @@
     if (!item) return;
     renderMathText(byId('prompt'), getPrompt(item));
     const source = byId('questionSource');
-    source.hidden = !item.source;
+    source.hidden = !item.source && !item.inspiredBy;
     source.replaceChildren();
-    if (item.source) {
+    if (item.inspiredBy) {
+      const link = create('a', '', 'Похожий номер официального образца · № ' + item.inspiredBy.number + ' ↗');
+      link.href = officialMathSample + '#page=' + item.inspiredBy.page;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      source.append('Авторский прототип · ', link);
+    } else if (item.source) {
       const { session, number } = item.source;
       const link = create('a', '', (item.source.official ? 'Официальный образец CSCA' : sessionTitles.get(session)) + ' · № ' + number + ' ↗');
       link.href = item.source.official ? officialMathSample + '#page=' + item.source.page : pastPapers.questionUrl(session, number);

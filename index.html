@@ -11,17 +11,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=60">
-  <link rel="stylesheet" href="style.css?v=60">
+  <link rel="manifest" href="manifest.json?v=61">
+  <link rel="stylesheet" href="style.css?v=61">
   <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=60"></script>
-  <script defer src="questions.js?v=60"></script>
-  <script defer src="vocabulary.js?v=60"></script>
-  <script defer src="sync-config.js?v=60"></script>
-  <script defer src="daily-plan.js?v=60"></script>
-  <script defer src="past-papers.js?v=60"></script>
-  <script defer src="sync.js?v=60"></script>
-  <script defer src="app.js?v=60"></script>
+  <script defer src="session-questions.js?v=61"></script>
+  <script defer src="sample-prototypes.js?v=61"></script>
+  <script defer src="questions.js?v=61"></script>
+  <script defer src="vocabulary.js?v=61"></script>
+  <script defer src="sync-config.js?v=61"></script>
+  <script defer src="daily-plan.js?v=61"></script>
+  <script defer src="past-papers.js?v=61"></script>
+  <script defer src="sync.js?v=61"></script>
+  <script defer src="app.js?v=61"></script>
 </head>
 <body>
   <div class="shell">
@@ -43,7 +44,7 @@
             <p class="kicker"><span></span> CSCA · MATH</p>
             <h1 id="homeTitle" tabindex="-1">Математика <em>CSCA</em></h1>
             <p class="hero-description">Подготовка по темам, практика и пробный экзамен в одном месте.</p>
-            <p class="hero-meta"><strong id="bankCount">890</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
+            <p class="hero-meta"><strong id="bankCount">1018</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
           </div>
           <div class="hero-plot" aria-hidden="true">
             <canvas id="heroGraph" width="600" height="360"></canvas>
@@ -65,7 +66,7 @@
           <div class="mode-grid">
             <button type="button" class="mode-card mode-random" id="randomBtn">
               <span class="mode-icon" aria-hidden="true">⤨</span>
-              <span class="mode-copy"><strong>Случайная практика</strong><small>Весь банк · <span id="randomCount">890</span> задач</small></span>
+              <span class="mode-copy"><strong>Случайная практика</strong><small>Весь банк · <span id="randomCount">1018</span> задач</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
             <button type="button" class="mode-card mode-custom" id="customBtn">
@@ -131,7 +132,7 @@
         </header>
         <div class="subject-card">
           <span class="subject-icon" aria-hidden="true">∑</span>
-          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">938</span> заданий</small></span>
+          <span class="subject-copy"><strong>Mathematics</strong><small>Математика · <span id="practiceBankCount">1018</span> заданий</small></span>
           <span class="subject-pill">CSCA</span>
         </div>
         <section class="panel official-sample-panel" aria-labelledby="officialSampleTitle">
@@ -505,7 +506,7 @@
     <fieldset id="customLessonChoices" class="custom-topic-choices" hidden><legend>Тип задачи</legend></fieldset>
     <div class="custom-settings">
       <label class="custom-difficulty-setting">Сложность<select id="customDifficulty"><option value="any">Любая</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select><small id="customDifficultyNote">Будут доступны варианты всех уровней для выбранных тем.</small></label>
-      <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="890" step="1" value="20" inputmode="numeric"></label>
+      <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="1018" step="1" value="20" inputmode="numeric"></label>
       <label>Общее время<select id="customDuration"><option value="0">Без ограничений</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">60 минут</option><option value="custom">Своё время</option></select></label>
       <label id="customDurationField" hidden>Своё время, минут<input id="customDurationMinutes" type="number" min="1" max="10080" step="1" value="20" inputmode="numeric"><small>Можно задать от 1 минуты до 7 дней.</small></label>
     </div>
