@@ -65,6 +65,16 @@ test('открывает вопрос, принимает ответ и пока
   await page.screenshot({ path: testInfo.outputPath('question-solution-webkit.png'), fullPage: true });
 });
 
+test('запускает все прототипы выбранной темы', async ({ page }) => {
+  await page.locator('[data-tab="practice"]').click();
+  await page.locator('#pastPapers > summary').click();
+  await page.locator('#pastPaperTopic').selectOption('sets');
+  await expect(page.locator('#pastPaperCount')).toHaveText('10 карточек');
+  await page.locator('#pastPaperResults .past-paper-solve').click();
+  await expect(page.locator('#practiceView')).toBeVisible();
+  await expect(page.locator('#qcount')).toContainText('1 / 10');
+});
+
 test('вводит слово и обрабатывает свайп карточки без вертикального сдвига страницы', async ({ page }, testInfo) => {
   await page.locator('#generalWordsBtn').click();
   await expect(page.locator('#englishView')).toBeVisible();

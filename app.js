@@ -672,16 +672,16 @@
       const heading = create('div', 'past-paper-topic-heading');
       heading.append(create('h3', '', topic.translation));
       heading.append(create('span', 'past-paper-topic-count', entries.length + ' ' +
-        russianCount(entries.length, 'материал', 'материала', 'материалов')));
+        russianCount(entries.length, 'карточка', 'карточки', 'карточек')));
       group.append(heading);
 
-      const playable = entries.map(({ session, number }) => questionById.get('past-' + session.id + '-' + number)).filter(Boolean);
+      const playable = pastPapers.prototypeDeck(questions, topic.id);
       if (playable.length) {
         const solve = create('button', 'primary-button past-paper-solve',
           'Решить ' + playable.length + ' ' + russianCount(playable.length, 'карточку', 'карточки', 'карточек'));
         solve.type = 'button';
-        solve.setAttribute('aria-label', topic.translation + ' · решить карточки из прошлых сессий');
-        solve.addEventListener('click', () => start(playable, 'Задания прошлых сессий · ' + topic.translation, false, 'practice'));
+        solve.setAttribute('aria-label', topic.translation + ' · решить прототипы по теме');
+        solve.addEventListener('click', () => start(playable, 'Прототипы · ' + topic.translation, false, 'practice'));
         group.append(solve);
       }
 
@@ -714,7 +714,7 @@
     }
     byId('pastPaperResults').replaceChildren(...results);
     byId('pastPaperCount').textContent = count ?
-      count + ' ' + russianCount(count, 'материал', 'материала', 'материалов') : 'По этой теме материалов пока нет.';
+      count + ' ' + russianCount(count, 'карточка', 'карточки', 'карточек') : 'По этой теме карточек пока нет.';
   }
 
   function openPastPaperTopic(topicId) {

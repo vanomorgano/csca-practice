@@ -101,5 +101,22 @@
       encodeURIComponent('Question #' + number);
   }
 
-  window.CSCAPastPapers = { sessions, questionUrl, duplicates, excluded };
+  function prototypeDeck(questions, topicId) {
+    const entries = sessions.flatMap(session => (session.topics[topicId] || []).map(number => ({ session, number })));
+    const bySource = new Map(questions.filter(question => question.source).map(question =>
+      [question.source.session + ':' + question.source.number, question]));
+    const prototypes = questions.filter(question => question.group === topicId && !question.source)
+      .sort((left, right) =>
+        Number(left.id.split('-').pop()) - Number(right.id.split('-').pop()) ||
+        left.lesson.localeCompare(right.lesson));
+    let nextPrototype = 0;
+    const deck = entries.map(({ session, number }) =>
+      bySource.get(session.id + ':' + number) || prototypes[nextPrototype++]);
+    if (deck.some(question => !question) || new Set(deck.map(question => question.id)).size !== entries.length) {
+      throw new Error('Недостаточно уникальных проверенных прототипов для темы ' + topicId);
+    }
+    return deck;
+  }
+
+  window.CSCAPastPapers = { sessions, questionUrl, prototypeDeck, duplicates, excluded };
 })();
