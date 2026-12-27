@@ -94,7 +94,7 @@
     const entries = vaultEntries(user);
     const entry = { data: snapshot(), baseline: read(baselineKey),
       backup: read(backupKey), mergeBackup: read('cscaCloudMergeBackupV1') };
-    if (entries.length && JSON.stringify(entries.at(-1).data) === JSON.stringify(entry.data)) {
+    if (entries.length && JSON.stringify(entries[entries.length - 1].data) === JSON.stringify(entry.data)) {
       entries[entries.length - 1] = { ...entry, restored: false };
     } else entries.push(entry);
     write(vaultKey(user), entries);
@@ -104,7 +104,8 @@
   }
   function restoreVault(user) {
     const entries = vaultEntries(user);
-    const index = entries.findLastIndex(entry => !entry.restored);
+    let index = entries.length - 1;
+    while (index >= 0 && entries[index].restored) index--;
     if (index < 0) return false;
     const vault = entries[index];
     write(backupKey, snapshot());

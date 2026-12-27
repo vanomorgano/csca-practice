@@ -215,9 +215,10 @@
   function save(key, value) {
     try {
       const serialized = JSON.stringify(value);
-      if (localStorage.getItem(key) === serialized) return;
+      if (localStorage.getItem(key) === serialized) return true;
       localStorage.setItem(key, serialized);
       window.dispatchEvent(new CustomEvent('csca-progress-saved', { detail: key }));
+      return true;
     }
     catch {
       let warning = byId('storageFailure');
@@ -229,6 +230,7 @@
         warning.textContent = 'Не удалось сохранить прогресс. Оставь эту страницу открытой и освободи место в хранилище браузера. Последние ответы могут потеряться после закрытия.';
         document.body.append(warning);
       }
+      return false;
     }
   }
 
@@ -1243,8 +1245,11 @@
   async function answer(selected, value, item) {
     if (answerPending || !active || active.locked) return;
     answerPending = true;
+    const session = active;
+    const index = session.index;
     const commit = () => {
-      window.dispatchEvent(new CustomEvent('csca-cloud-applied'));
+      if (active !== session || active.index !== index || active.locked || manualPaused) return;
+      reloadAnswerProgress();
       recordAnswer(selected, value, item);
     };
     try {
@@ -2695,8 +2700,8 @@
     const value = byId('questionNoteInput').value;
     if (value.trim()) questionNotes[item.id] = value.slice(0, 500);
     else delete questionNotes[item.id];
-    save(questionNotesKey, questionNotes);
-    byId('questionNoteStatus').textContent = value.trim() ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
+    const saved = save(questionNotesKey, questionNotes);
+    byId('questionNoteStatus').textContent = !saved ? 'Не удалось сохранить заметку.' : value.trim() ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
   });
   byId('deferredBtn').addEventListener('click', showDeferred);
   byId('resetProgressBtn').addEventListener('click', openResetDialog);
@@ -2749,7 +2754,7 @@
   window.addEventListener('csca-daily-plan-applied', () => {
     if (!byId('homeTab').hidden) paintDailyPlan();
   });
-  window.addEventListener('csca-cloud-applied', () => {
+  function reloadAnswerProgress() {
     const incoming = load(statsKey) || {};
     stats.done = nonNegativeInt(incoming.done);
     stats.correct = Math.min(stats.done, nonNegativeInt(incoming.correct));
@@ -2765,17 +2770,20 @@
     timing.byTopic = Object.fromEntries(Object.entries(measured.byTopic || {})
       .filter(([id]) => topicLookup.has(id)).map(([id, value]) => [id, cleanTiming(value)]));
     replaceObject(dailyStats, readDailyStats());
+    replaceSet(mistakes, load(mistakesKey), id => questionById.has(id));
+    replaceSet(deferred, load(deferredKey), id => questionById.has(id));
+    const review = load(reviewKey) || {};
+    replaceObject(reviewSchedule, Object.fromEntries(Object.entries(review).filter(([id, value]) =>
+      questionById.has(id) && value && typeof value === 'object')));
+  }
+  window.addEventListener('csca-cloud-applied', () => {
+    reloadAnswerProgress();
     const notes = load(questionNotesKey) || {};
     replaceObject(questionNotes, Object.fromEntries(Object.entries(notes)
       .filter(([id, value]) => questionById.has(id) && typeof value === 'string')
       .map(([id, value]) => [id, value.slice(0, 500)])));
-    replaceSet(mistakes, load(mistakesKey), id => questionById.has(id));
-    replaceSet(deferred, load(deferredKey), id => questionById.has(id));
     replaceSet(favorites, load(favoritesKey), id => questionById.has(id));
     replaceSet(formulaFavorites, load(formulaFavoritesKey), id => formulaCards.some(card => card.id === id));
-    const review = load(reviewKey) || {};
-    replaceObject(reviewSchedule, Object.fromEntries(Object.entries(review).filter(([id, value]) =>
-      questionById.has(id) && value && typeof value === 'object')));
     const history = load(examHistoryKey);
     examHistory.splice(0, examHistory.length, ...(Array.isArray(history) ? history.filter(entry =>
       entry && Number.isFinite(entry.startedAt) && Array.isArray(entry.answers) &&

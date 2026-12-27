@@ -242,3 +242,23 @@ test('скрывает интерфейс при встраивании во ф�
   await expect.poll(()=>host.frames().filter(f=>f!==host.mainFrame()).map(f=>f.url())).toEqual(['about:blank']);
   await host.close();
 });
+
+test('ответ из очереди не применяется к следующему вопросу', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: {
+      request(_name, run) {
+        return new Promise(resolve => {
+          window.releaseAnswerForTest = () => resolve(run());
+        });
+      }
+    } });
+  });
+  await page.reload();
+  await page.locator('#randomBtn').click();
+  await page.locator('#choices .choice').first().click();
+  await page.locator('#skipBtn').click();
+  await page.evaluate(() => window.releaseAnswerForTest());
+  await expect(page.locator('#qcount')).toContainText('2 /');
+  await expect(page.locator('#choices .choice').first()).toBeEnabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cscaStats'))?.done ?? 0)).toBe(0);
+});
