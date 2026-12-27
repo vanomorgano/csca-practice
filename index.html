@@ -11,17 +11,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=59">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="manifest" href="manifest.json?v=60">
+  <link rel="stylesheet" href="style.css?v=60">
   <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=59"></script>
-  <script defer src="questions.js?v=59"></script>
-  <script defer src="vocabulary.js?v=59"></script>
-  <script defer src="sync-config.js?v=59"></script>
-  <script defer src="daily-plan.js?v=59"></script>
-  <script defer src="past-papers.js?v=59"></script>
-  <script defer src="sync.js?v=59"></script>
-  <script defer src="app.js?v=59"></script>
+  <script defer src="session-questions.js?v=60"></script>
+  <script defer src="questions.js?v=60"></script>
+  <script defer src="vocabulary.js?v=60"></script>
+  <script defer src="sync-config.js?v=60"></script>
+  <script defer src="daily-plan.js?v=60"></script>
+  <script defer src="past-papers.js?v=60"></script>
+  <script defer src="sync.js?v=60"></script>
+  <script defer src="app.js?v=60"></script>
 </head>
 <body>
   <div class="shell">
@@ -136,16 +136,12 @@
         </div>
         <section class="panel official-sample-panel" aria-labelledby="officialSampleTitle">
           <h2 class="section-title" id="officialSampleTitle">Официальный образец CSCA</h2>
-          <p class="panel-note">20 карточек со ссылками на условия в PDF организатора и проверкой буквы ответа. Эта отдельная практика не записывается в общую статистику.</p>
+          <p class="panel-note">20 заданий из официального образца. Условия на английском, перевод на русский и подробные решения. Результаты сохраняются в общей статистике.</p>
           <div class="official-sample-links">
             <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=8" target="_blank" rel="noopener">Открыть задания ↗</a>
             <a href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf#page=15" target="_blank" rel="noopener">Ключ организатора ↗</a>
           </div>
-          <details class="official-cards-disclosure">
-            <summary>Открыть 20 карточек</summary>
-            <p class="panel-note">Открой условие по ссылке в карточке, затем вернись и выбери ответ. Перепубликация полного образца требует разрешения CSC.</p>
-            <div id="officialSampleCards" class="official-sample-cards"></div>
-          </details>
+          <button type="button" class="primary-button" id="officialSampleStart">Решить 20 заданий</button>
         </section>
         <section class="panel official-sample-panel" aria-labelledby="pastPapersTitle">
           <details id="pastPapers">

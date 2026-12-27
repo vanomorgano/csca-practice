@@ -144,19 +144,12 @@ test('проверяет manifest, иконки и регистрацию Servic
   }
 });
 
-test('официальные карточки открывают оригинал и проверяют все 20 ответов', async ({ page }) => {
+test('официальный образец работает в обычной тренировке', async ({ page }) => {
   await page.locator('[data-tab="practice"]').click();
-  await page.locator('.official-cards-disclosure > summary').click();
-  const cards = page.locator('.official-question-card');
-  await expect(cards).toHaveCount(20);
-  const key = 'DBDDABBCAACDDBBBDDDC';
-  for (let i = 0; i < 20; i++) {
-    const card = cards.nth(i);
-    await expect(card.locator('a')).toHaveAttribute('href', /csca\.cn\/files\/.+#page=\d+$/);
-    await card.getByRole('button', { name: key[i], exact: true }).click();
-    await expect(card.getByRole('status')).toHaveText('Верно! Ответ: ' + key[i] + '.');
-  }
-  await cards.first().getByRole('button', { name: 'A', exact: true }).click();
-  await expect(cards.first().getByRole('status')).toContainText('По ключу организатора ответ: D.');
+  await page.locator('#officialSampleStart').click();
+  await expect(page.locator('#prompt')).toContainText('inverse function');
+  await expect(page.locator('#questionSource a')).toHaveAttribute('href', /#page=8$/);
+  await expect(page.locator('#questionSource')).toContainText('Официальный источник');
+  await page.screenshot({ path: '/private/tmp/csca-official-card.png' });
   await expect(page.locator('.past-paper-topic-count')).toHaveCount(0);
 });

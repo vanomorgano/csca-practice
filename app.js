@@ -642,39 +642,10 @@
   }
 
   function setupOfficialSampleCards() {
-    const container = byId('officialSampleCards');
-    const key = 'DBDDAB BCAA CDDBBB DDDC'.replace(/ /g, '');
-    const indexed = Object.entries(officialSampleIndex).flatMap(([topic, entries]) =>
-      entries.map(([number, page]) => ({ number, page, topic })));
-    for (const { number, page, topic } of indexed.sort((a, b) => a.number - b.number)) {
-      const card = create('article', 'official-question-card');
-      const title = create('h3', '', 'Задание ' + number);
-      card.append(title, create('p', 'panel-note', topicLookup.get(topic).translation));
-      const source = create('a', 'text-button', 'Открыть условие в PDF ↗');
-      source.href = officialMathSample + '#page=' + page;
-      source.target = '_blank';
-      source.rel = 'noopener noreferrer';
-      card.append(source);
-      const choices = create('div', 'official-answer-choices');
-      choices.setAttribute('role', 'group');
-      choices.setAttribute('aria-label', 'Ответ на задание ' + number);
-      const feedback = create('p', 'panel-note');
-      feedback.setAttribute('role', 'status');
-      feedback.textContent = 'Выбери ответ после чтения условия.';
-      for (const letter of 'ABCD') {
-        const button = create('button', 'secondary-button', letter);
-        button.type = 'button';
-        button.setAttribute('aria-pressed', 'false');
-        button.addEventListener('click', () => {
-          for (const other of choices.children) other.setAttribute('aria-pressed', String(other === button));
-          feedback.textContent = letter === key[number - 1] ?
-            'Верно! Ответ: ' + letter + '.' : 'Выбран ' + letter + '. По ключу организатора ответ: ' + key[number - 1] + '.';
-        });
-        choices.append(button);
-      }
-      card.append(choices, feedback);
-      container.append(card);
-    }
+    const deck = questions.filter(item => item.source?.official)
+      .sort((a, b) => a.source.number - b.source.number);
+    byId('officialSampleStart').addEventListener('click', () =>
+      start(deck, 'Официальный образец CSCA', false, 'practice', { preserveOrder: true }));
   }
 
   function setupPastPapers() {
@@ -955,7 +926,7 @@
     const requestedCount = Number.isSafeInteger(options.count) ? options.count : (timed ? examSize : list.length);
     const deck = options.balancedModules
       ? window.CSCA.createBalancedMockDeck()
-      : shuffle(list).slice(0, Math.max(1, Math.min(requestedCount, list.length)));
+      : (options.preserveOrder ? list.slice() : shuffle(list)).slice(0, Math.max(1, Math.min(requestedCount, list.length)));
     const durationMs = Number.isFinite(options.durationMinutes)
       ? options.durationMinutes * 60 * 1000
       : (timed ? examDuration : 0);
@@ -1054,7 +1025,7 @@
     const previousOrder = active.choiceOrders[item.id];
     const validOrder = Array.isArray(previousOrder) && previousOrder.length === item.options.length &&
       new Set(previousOrder).size === item.options.length && previousOrder.every(value => item.options.includes(value));
-    const order = validOrder ? previousOrder : shuffle(item.options);
+    const order = item.source?.official ? item.options.slice() : (validOrder ? previousOrder : shuffle(item.options));
     active.choiceOrders[item.id] = order;
     choiceButtons = order.map((value, index) => {
       const button = create('button', 'choice');
@@ -1547,11 +1518,11 @@
     source.replaceChildren();
     if (item.source) {
       const { session, number } = item.source;
-      const link = create('a', '', sessionTitles.get(session) + ' · № ' + number + ' ↗');
-      link.href = pastPapers.questionUrl(session, number);
+      const link = create('a', '', (item.source.official ? 'Официальный образец CSCA' : sessionTitles.get(session)) + ' · № ' + number + ' ↗');
+      link.href = item.source.official ? officialMathSample + '#page=' + item.source.page : pastPapers.questionUrl(session, number);
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      source.append('По сторонней публикации · ', link);
+      source.append(item.source.official ? 'Официальный источник · ' : 'По сторонней публикации · ', link);
     }
     byId('promptLanguage').textContent = promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
     byId('translateBtn').textContent = promptLanguage === 'en' ? 'Перевести на русский' : 'Показать на английском';

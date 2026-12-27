@@ -21,9 +21,9 @@ test('the bank has 890 generated tasks from 89 families', () => {
 
 test('session questions occur once in the shared bank under their indexed topic', () => {
   const { sessions, questionUrl } = context.window.CSCAPastPapers;
-  const sessionQuestions = questions.filter(question => question.source);
+  const sessionQuestions = questions.filter(question => question.source && !question.source.official);
   assert.equal(sessionQuestions.length, 48);
-  assert.equal(questions.length, 938);
+  assert.equal(questions.length, 958);
   const references = new Set();
   for (const question of sessionQuestions) {
     const { session, number } = question.source;
@@ -106,7 +106,7 @@ test('session answers agree with independent calculations', () => {
     }
     assert.ok(Math.abs(total - n * (n + 1)) < 1e-8);
   }
-  for (const question of questions.filter(question => question.source)) {
+  for (const question of questions.filter(question => question.source && !question.source.official)) {
     assert.equal(question.answer, answers[question.id.slice(5)], question.id);
   }
 });
