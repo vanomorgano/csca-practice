@@ -233,11 +233,12 @@ test('показывает сбой сохранения и не засчиты�
   await expect(page.locator('#storageFailure')).toBeVisible();
 });
 test('скрывает интерфейс при встраивании во фрейм', async ({ page }) => {
-  const url=page.url();
-  await page.goto('about:blank');
-  await page.setContent('<iframe></iframe>');
-  const response = page.waitForResponse(response => response.url() === url);
-  await page.locator('iframe').evaluate((frame,url)=>frame.src=url,url);
+  const url = page.url();
+  const host = await page.context().newPage();
+  await host.setContent('<iframe></iframe>');
+  const response = host.waitForResponse(response => response.url() === url);
+  await host.locator('iframe').evaluate((frame,url)=>frame.src=url,url);
   await response;
-  await expect.poll(()=>page.frames().filter(f=>f!==page.mainFrame()).map(f=>f.url())).toEqual(['about:blank']);
+  await expect.poll(()=>host.frames().filter(f=>f!==host.mainFrame()).map(f=>f.url())).toEqual(['about:blank']);
+  await host.close();
 });
