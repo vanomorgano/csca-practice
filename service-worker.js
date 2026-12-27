@@ -1,22 +1,23 @@
 'use strict';
 
 const CACHE_PREFIX = 'csca-math-';
-const VERSION = 61;
+const VERSION = 62;
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=61',
-  './questions.js?v=61',
-  './sample-prototypes.js?v=61',
-  './session-questions.js?v=61',
-  './vocabulary.js?v=61',
-  './app.js?v=61',
-  './sync-config.js?v=61',
-  './daily-plan.js?v=61',
-  './past-papers.js?v=61',
-  './sync.js?v=61',
-  './manifest.json?v=61',
+  './style.css?v=62',
+  './frame-guard.js?v=62',
+  './questions.js?v=62',
+  './sample-prototypes.js?v=62',
+  './session-questions.js?v=62',
+  './vocabulary.js?v=62',
+  './app.js?v=62',
+  './sync-config.js?v=62',
+  './daily-plan.js?v=62',
+  './past-papers.js?v=62',
+  './sync.js?v=62',
+  './manifest.json?v=62',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',
@@ -26,7 +27,7 @@ const APP_SHELL = [
 const inScope = path => new URL(path, self.registration.scope);
 
 function isCurrentPage(html) {
-  return ['style.css', 'sample-prototypes.js', 'questions.js', 'session-questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'daily-plan.js', 'past-papers.js', 'sync.js', 'manifest.json']
+  return ['frame-guard.js', 'style.css', 'sample-prototypes.js', 'questions.js', 'session-questions.js', 'vocabulary.js', 'app.js', 'sync-config.js', 'daily-plan.js', 'past-papers.js', 'sync.js', 'manifest.json']
     .every(file => html.includes(file + '?v=' + VERSION + '"'));
 }
 
@@ -97,7 +98,7 @@ self.addEventListener('fetch', event => {
 
   // Only application resources are cached. Other requests keep normal browser behaviour.
   const relativePath = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!/^(?:style\.css|questions\.js|sample-prototypes\.js|session-questions\.js|vocabulary\.js|app\.js|daily-plan\.js|past-papers\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
+  if (!/^(?:frame-guard\.js|style\.css|questions\.js|sample-prototypes\.js|session-questions\.js|vocabulary\.js|app\.js|daily-plan\.js|past-papers\.js|sync(?:-config)?\.js|manifest\.json|icons\/[\w-]+\.png)$/.test(relativePath)) return;
   event.respondWith((async () => {
     const cached = await cachedAsset(request);
     if (cached) return cached;

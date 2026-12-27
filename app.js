@@ -219,7 +219,17 @@
       localStorage.setItem(key, serialized);
       window.dispatchEvent(new CustomEvent('csca-progress-saved', { detail: key }));
     }
-    catch { /* The current session stays usable if storage is unavailable. */ }
+    catch {
+      let warning = byId('storageFailure');
+      if (!warning) {
+        warning = create('div');
+        warning.id = 'storageFailure';
+        warning.setAttribute('role', 'alert');
+        warning.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10000;padding:16px;background:#57232b;color:white;';
+        warning.textContent = 'Не удалось сохранить прогресс. Оставь эту страницу открытой и освободи место в хранилище браузера. Последние ответы могут потеряться после закрытия.';
+        document.body.append(warning);
+      }
+    }
   }
 
   function nonNegativeInt(value) {
@@ -1229,7 +1239,40 @@
     save(dailyStatsKey, dailyStats);
   }
 
-  function answer(selected, value, item) {
+  let answerPending = false;
+  async function answer(selected, value, item) {
+    if (answerPending || !active || active.locked) return;
+    answerPending = true;
+    const commit = () => {
+      window.dispatchEvent(new CustomEvent('csca-cloud-applied'));
+      recordAnswer(selected, value, item);
+    };
+    try {
+      if (navigator.locks) await navigator.locks.request('csca-answer-write', commit);
+      else await withLegacyAnswerLock(commit);
+    } catch {
+      alert('Ответ пока не сохранён. Проверь доступ к хранилищу браузера и попробуй ещё раз.');
+    } finally { answerPending = false; }
+  }
+
+  function withLegacyAnswerLock(commit) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('cscaWriteLock', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('lock');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const transaction = db.transaction('lock', 'readwrite');
+        transaction.objectStore('lock').get('answer').onsuccess = () => {
+          try { commit(); } catch (error) { reject(error); }
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onabort = transaction.onerror = () => { db.close(); reject(transaction.error); };
+      };
+    });
+  }
+
+  function recordAnswer(selected, value, item) {
     if (!active || active.locked) return;
     updateClocks();
     if (!active) return;
@@ -1399,7 +1442,7 @@
         const date = new Date(startedAt);
         return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
       })();
-      if (sessionDay === localDay()) markDailyPlanTaskComplete(dailyPlanTaskId, active.dailyPlanTaskKey);
+      if (sessionDay === localDay() && answered === deck.length) markDailyPlanTaskComplete(dailyPlanTaskId, active.dailyPlanTaskKey);
     }
     if (active.modeKey) {
       const sessions = load(sessionsByModeKey) || {};

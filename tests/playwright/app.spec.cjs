@@ -197,3 +197,47 @@ test('проходит все 60 новых карточек с переводо
   await expect(page.locator('#resultCorrect')).toHaveText('60');
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('cscaStats')).done)).toBe(60);
 });
+
+test('ответы двух вкладок сохраняют общий счётчик, включая старые браузеры', async ({ page }) => {
+  const context = page.context();
+  await context.addInitScript(() => Object.defineProperty(navigator,'locks',{value:undefined}));
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto('./');
+  await page.locator('#randomBtn').click();
+  await other.locator('[data-tab="practice"]').click();
+  await other.locator('#officialSampleStart').click();
+  await Promise.all([page.locator('#choices .choice').first().click(),other.locator('#choices .choice').first().click()]);
+  await expect(page.locator('#feedback')).toBeVisible();
+  await expect(other.locator('#feedback')).toBeVisible();
+  const saved = await page.evaluate(()=>({stats:JSON.parse(localStorage.cscaStats),timing:JSON.parse(localStorage.cscaTimingStats)}));
+  expect(saved.stats.done).toBe(2);
+  expect(saved.timing.all.count).toBe(2);
+  await other.close();
+});
+test('показывает сбой сохранения и не засчитывает пропуски как выполненный план', async ({ page }) => {
+  await page.locator('#dailyPlanItems button').first().click();
+  const task = await page.evaluate(()=>JSON.parse(localStorage.cscaActiveSession).dailyPlanTaskId);
+  while(await page.locator('#skipBtn').isVisible()) await page.locator('#skipBtn').click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.cscaDailyPlan).completed)).not.toContain(task);
+  await page.addInitScript(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='cscaStats') throw new DOMException('Quota','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+  });
+  await page.reload();
+  await page.locator('#randomBtn').click();
+  await page.locator('#choices .choice').first().click();
+  await expect(page.locator('#storageFailure')).toBeVisible();
+});
+test('скрывает интерфейс при встраивании во фрейм', async ({ page }) => {
+  const url=page.url();
+  await page.goto('about:blank');
+  await page.setContent('<iframe></iframe>');
+  const response = page.waitForResponse(response => response.url() === url);
+  await page.locator('iframe').evaluate((frame,url)=>frame.src=url,url);
+  await response;
+  await expect.poll(()=>page.frames().filter(f=>f!==page.mainFrame()).map(f=>f.url())).toEqual(['about:blank']);
+});
