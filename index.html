@@ -6,25 +6,25 @@
   <meta name="theme-color" content="#08090b">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=66"></script>
+  <script src="frame-guard.js?v=67"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=66">
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="manifest" href="manifest.json?v=67">
+  <link rel="stylesheet" href="style.css?v=67">
   <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=66"></script>
-  <script defer src="sample-prototypes.js?v=66"></script>
-  <script defer src="questions.js?v=66"></script>
-  <script defer src="vocabulary.js?v=66"></script>
-  <script defer src="sync-config.js?v=66"></script>
-  <script defer src="daily-plan.js?v=66"></script>
-  <script defer src="past-papers.js?v=66"></script>
-  <script defer src="sync.js?v=66"></script>
-  <script defer src="learning-tools.js?v=66"></script>
-  <script defer src="app.js?v=66"></script>
+  <script defer src="session-questions.js?v=67"></script>
+  <script defer src="sample-prototypes.js?v=67"></script>
+  <script defer src="questions.js?v=67"></script>
+  <script defer src="vocabulary.js?v=67"></script>
+  <script defer src="sync-config.js?v=67"></script>
+  <script defer src="daily-plan.js?v=67"></script>
+  <script defer src="past-papers.js?v=67"></script>
+  <script defer src="sync.js?v=67"></script>
+  <script defer src="learning-tools.js?v=67"></script>
+  <script defer src="app.js?v=67"></script>
 </head>
 <body>
   <div class="shell">
@@ -208,9 +208,12 @@
           <div id="cloudControls" hidden>
             <p id="cloudAccount"></p>
             <button type="button" class="secondary-button" id="cloudMerge" hidden>Объединить прогресс устройств</button>
-            <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
-            <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
-            <button type="button" class="secondary-button" id="cloudRestore" hidden>Восстановить копию на устройстве</button>
+            <details class="cloud-copy-tools">
+              <summary>Управление копиями</summary>
+              <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
+              <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
+              <button type="button" class="secondary-button" id="cloudRestore" hidden>Восстановить копию на устройстве</button>
+            </details>
             <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
           </div>
           <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
@@ -346,14 +349,30 @@
           <div class="prompt-tools">
             <span class="prompt-language" id="promptLanguage">Вопрос на английском</span>
             <div class="prompt-actions">
-              <button type="button" class="translate-button" id="graphBtn">График</button>
-              <button type="button" class="translate-button" id="questionHistoryBtn">История задания</button>
-              <button type="button" class="translate-button" id="sendHandoff" hidden>Продолжить на другом устройстве</button>
               <button type="button" class="favorite-toggle" id="favoriteQuestionBtn" aria-pressed="false" aria-label="Добавить задание в избранное">☆</button>
               <button type="button" class="translate-button" id="translateBtn">Перевести на русский</button>
             </div>
           </div>
 
+          <details class="disclosure question-tools" id="questionTools">
+            <summary>Инструменты задания</summary>
+            <div class="disclosure-body">
+              <div class="question-tool-actions">
+                <button type="button" class="translate-button" id="graphBtn">График</button>
+                <button type="button" class="translate-button" id="questionHistoryBtn">История задания</button>
+                <button type="button" class="translate-button" id="sendHandoff" hidden>Продолжить на другом устройстве</button>
+              </div>
+              <details class="disclosure question-note" id="questionNote">
+                <summary><span class="disclosure-icon" aria-hidden="true">✎</span> <span id="questionNoteLabel">Моя заметка к заданию</span></summary>
+                <div class="disclosure-body">
+                  <label class="question-note-label" for="questionNoteInput">Запиши, что хочешь вспомнить при следующем повторении.</label>
+                  <textarea id="questionNoteInput" class="question-note-input" rows="3" maxlength="500" placeholder="Например: здесь я часто забываю перевернуть знак неравенства."></textarea>
+                  <p id="questionNoteStatus" class="question-note-status" role="status">Заметка сохранится на этом устройстве.</p>
+                </div>
+              </details>
+              <button type="button" class="question-report-button" id="reportQuestionBtn">Сообщить о проблеме в задании</button>
+            </div>
+          </details>
           <section id="promptGlossary" class="learning-glossary" hidden></section>
           <section id="answerLearning" class="learning-controls" hidden>
             <label id="mistakeReasonLabel">Причина ошибки <select id="mistakeReason"><option value="">Не выбрана</option><option value="formula">Не вспомнил формулу</option><option value="english">Не понял английский</option><option value="calculation">Ошибка в вычислениях</option><option value="careless">Невнимательность</option><option value="time">Не хватило времени</option></select></label>
@@ -364,20 +383,10 @@
             <div class="disclosure-body"><h2 id="theoryTitle"></h2><ol id="theoryText"></ol></div>
           </details>
 
-          <details class="disclosure question-note" id="questionNote">
-            <summary><span class="disclosure-icon" aria-hidden="true">✎</span> Моя заметка к заданию</summary>
-            <div class="disclosure-body">
-              <label class="question-note-label" for="questionNoteInput">Запиши, что хочешь вспомнить при следующем повторении.</label>
-              <textarea id="questionNoteInput" class="question-note-input" rows="3" maxlength="500" placeholder="Например: здесь я часто забываю перевернуть знак неравенства."></textarea>
-              <p id="questionNoteStatus" class="question-note-status" role="status">Заметка сохранится на этом устройстве.</p>
-            </div>
-          </details>
-
           <div class="choices" id="choices" role="group" aria-label="Варианты ответа"></div>
           <button type="button" class="skip-button" id="skipBtn">
             <span>Отложить и дальше</span><span aria-hidden="true">→</span>
           </button>
-          <button type="button" class="question-report-button" id="reportQuestionBtn">Сообщить о проблеме в задании</button>
           <p class="feedback" id="feedback" role="status" hidden></p>
 
           <details class="disclosure solution" id="solution" hidden>
@@ -399,6 +408,7 @@
             <div><dt>Ответов</dt><dd id="resultAnswered"></dd></div>
             <div><dt>Отложено</dt><dd id="resultSkipped"></dd></div>
           </dl>
+          <button type="button" class="secondary-button" id="retrySessionBtn" hidden>Повторить ошибки этой тренировки</button>
           <button type="button" class="secondary-button result-deferred" id="resultDeferred" hidden>
             Разобрать отложенные <span id="resultDeferredCount"></span><span aria-hidden="true">→</span>
           </button>
@@ -408,6 +418,10 @@
           <section id="examReview" class="exam-review" hidden aria-labelledby="examReviewTitle">
             <div class="exam-review-heading"><div><p class="eyebrow">РАЗБОР ПОСЛЕ ПРОБНИКА</p><h2 id="examReviewTitle">Все задания и решения</h2></div><button type="button" class="text-button" id="examReviewToggle">Раскрыть все</button></div>
             <p id="examReviewSummary" class="panel-note"></p>
+            <label class="exam-review-filter" for="examReviewFilter">Показать
+              <select id="examReviewFilter"><option value="all">Все задания</option><option value="wrong">Ошибки</option><option value="unanswered">Отложенные и без ответа</option></select>
+            </label>
+            <p id="examReviewEmpty" class="panel-note" role="status" hidden>Таких заданий в этом пробнике нет.</p>
             <div id="examReviewList" class="exam-review-list"></div>
           </section>
           <button type="button" class="primary-button" id="resultHome">На главную <span aria-hidden="true">→</span></button>

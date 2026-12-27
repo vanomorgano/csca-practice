@@ -943,6 +943,7 @@
   }
 
   let manualPaused = false;
+  let retrySessionQuestions = [];
 
   function practiceSessionKey(list, label, timed, options) {
     // Review pools can change after each answer. Their identity stays stable.
@@ -1063,6 +1064,7 @@
     byId('modeLabel').textContent = active.label + (active.adaptive
       ? ' · ' + (customDifficultyLevels[active.deck[active.index].difficulty]?.label || '') : '');
     byId('answerLearning').hidden = true;
+    byId('questionTools').open = false;
     const item = active.deck[active.index];
     if (!restore) {
       active.locked = false;
@@ -1086,6 +1088,7 @@
     byId('questionNote').hidden = active.examMode;
     byId('questionNote').open = false;
     byId('questionNoteInput').value = questionNotes[item.id] || '';
+    paintQuestionNoteLabel(item.id);
     byId('questionNoteStatus').textContent = questionNotes[item.id] ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
     byId('solution').open = false;
     byId('solution').hidden = true;
@@ -1506,6 +1509,10 @@
   function finish(timeUp = false) {
     byId('pauseBtn').hidden = true;
     const { answered, correct, deck, timed, examMode, skipped, startedAt, responses, label, dailyPlanTaskId } = active;
+    const responseById = new Map(responses.map(response => [response.id, response]));
+    retrySessionQuestions = deck.filter(item => responseById.get(item.id)?.status !== 'correct');
+    byId('retrySessionBtn').hidden = retrySessionQuestions.length === 0;
+    byId('retrySessionBtn').textContent = 'Повторить ошибки и пропуски · ' + retrySessionQuestions.length;
     let completedExam = null;
     if (timed) {
       const byQuestion = new Map(responses.map(response => [response.id, response]));
@@ -2114,6 +2121,7 @@
       }
       byModule.set(item.module, current);
       const card = create('details', 'exam-review-item');
+      card.dataset.status = response.status || 'unanswered';
       card.open = index === 0;
       const summary = create('summary', 'exam-review-summary');
       const title = create('span', 'exam-review-copy');
@@ -2149,7 +2157,21 @@
         const module = modules.find(entryModule => entryModule.id === moduleId);
         return (module?.displayTitle || moduleId) + ' · ' + result.correct + '/' + result.total;
       }).join('   ·   ') + '   ·   всего верно ' + correctCount + '/' + entry.total;
-    byId('examReviewToggle').textContent = 'Раскрыть все';
+    byId('examReviewFilter').value = 'all';
+    filterExamReview();
+  }
+
+  function filterExamReview() {
+    const filter = byId('examReviewFilter').value;
+    const cards = [...byId('examReviewList').querySelectorAll('details')];
+    for (const card of cards) {
+      card.hidden = filter === 'wrong' ? card.dataset.status !== 'wrong' :
+        filter === 'unanswered' ? !['skipped', 'unanswered'].includes(card.dataset.status) : false;
+    }
+    const visible = cards.filter(card => !card.hidden);
+    byId('examReviewEmpty').hidden = visible.length > 0;
+    byId('examReviewToggle').hidden = visible.length === 0;
+    byId('examReviewToggle').textContent = visible.some(card => !card.open) ? 'Раскрыть все' : 'Свернуть все';
   }
 
   function paintStats() {
@@ -2656,6 +2678,13 @@
       .sort((a, b) => b[1] - a[1])
       .map(([reason, count]) => create('li', '', mistakeReasons[reason] + ' · ' + count)));
     byId('mistakeReasonEmpty').hidden = totals.size > 0;
+  }
+
+  function paintQuestionNoteLabel(id) {
+    const saved = Boolean(questionNotes[id]);
+    byId('questionNoteLabel').textContent = saved ? 'Моя заметка · сохранена' : 'Моя заметка к заданию';
+    byId('questionTools').querySelector(':scope > summary').textContent =
+      saved && !active?.examMode ? 'Инструменты · есть заметка' : 'Инструменты задания';
   }
 
   function openQuestionHistory() {
@@ -3254,6 +3283,7 @@
     if (value.trim()) questionNotes[item.id] = value.slice(0, 500);
     else delete questionNotes[item.id];
     const saved = save(questionNotesKey, questionNotes);
+    if (saved) paintQuestionNoteLabel(item.id);
     byId('questionNoteStatus').textContent = !saved ? 'Не удалось сохранить заметку.' : value.trim() ? 'Заметка сохранена и появится при повторении.' : 'Заметка сохранится на этом устройстве.';
   });
   byId('deferredBtn').addEventListener('click', showDeferred);
@@ -3270,8 +3300,12 @@
     start(getDeferredQuestions(), 'Отложенные задания');
   });
   byId('resultDeferred').addEventListener('click', () => start(getDeferredQuestions(), 'Отложенные задания', false, lastOriginTab));
+  byId('retrySessionBtn').addEventListener('click', () => {
+    if (retrySessionQuestions.length) start(retrySessionQuestions, 'Закрепление после тренировки', false, lastOriginTab);
+  });
+  byId('examReviewFilter').addEventListener('change', filterExamReview);
   byId('examReviewToggle').addEventListener('click', () => {
-    const cards = Array.from(byId('examReviewList').querySelectorAll('details'));
+    const cards = Array.from(byId('examReviewList').querySelectorAll('details:not([hidden])'));
     const expand = cards.some(card => !card.open);
     cards.forEach(card => { card.open = expand; });
     byId('examReviewToggle').textContent = expand ? 'Свернуть все' : 'Раскрыть все';
