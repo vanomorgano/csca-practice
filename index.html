@@ -3,49 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#08090b">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#f4f3ec">
+  <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=67"></script>
+  <script src="frame-guard.js?v=69"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=67">
-  <link rel="stylesheet" href="style.css?v=67">
-  <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=67"></script>
-  <script defer src="sample-prototypes.js?v=67"></script>
-  <script defer src="questions.js?v=67"></script>
-  <script defer src="vocabulary.js?v=67"></script>
-  <script defer src="sync-config.js?v=67"></script>
-  <script defer src="daily-plan.js?v=67"></script>
-  <script defer src="past-papers.js?v=67"></script>
-  <script defer src="sync.js?v=67"></script>
-  <script defer src="learning-tools.js?v=67"></script>
-  <script defer src="app.js?v=67"></script>
+  <link rel="manifest" href="manifest.json?v=69">
+  <script src="theme.js?v=69"></script>
+  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="design.css?v=69">
+  <title>CSCA · Пробный дизайн</title>
+  <script defer src="session-questions.js?v=69"></script>
+  <script defer src="sample-prototypes.js?v=69"></script>
+  <script defer src="questions.js?v=69"></script>
+  <script defer src="vocabulary.js?v=69"></script>
+  <script defer src="sync-config.js?v=69"></script>
+  <script defer src="daily-plan.js?v=69"></script>
+  <script defer src="past-papers.js?v=69"></script>
+  <script defer src="sync.js?v=69"></script>
+  <script defer src="learning-tools.js?v=69"></script>
+  <script defer src="app.js?v=69"></script>
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
       <button class="brand" type="button" id="homeBtn" aria-label="На главную CSCA">
         <span class="brand-mark" aria-hidden="true">∑</span>
-        <span class="brand-name">CSCA <small>Math practice</small></span>
+        <span class="brand-name">CSCA <small>Математика</small></span>
+      </button>
+      <div class="topbar-actions">
+      <button class="quiet-button theme-toggle" type="button" id="themeToggle" aria-label="Тёмная тема" aria-pressed="false" title="Переключить тему">
+        <span aria-hidden="true">☾</span>
       </button>
       <button class="quiet-button progress-link" type="button" id="statsBtn">
         <span class="activity-icon" aria-hidden="true"><i></i><i></i><i></i></span>
         Мой прогресс
       </button>
+      </div>
     </header>
 
     <main>
       <div class="app-tab" id="homeTab">
         <section class="hero" aria-labelledby="homeTitle">
           <div class="hero-copy">
-            <p class="kicker"><span></span> CSCA · MATH</p>
+            
             <h1 id="homeTitle" tabindex="-1">Математика <em>CSCA</em></h1>
-            <p class="hero-description">Подготовка по темам, практика и пробный экзамен в одном месте.</p>
+            
             <p class="hero-meta"><strong id="bankCount">1018</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
           </div>
           <div class="hero-plot" aria-hidden="true">
@@ -53,7 +60,7 @@
             <span class="plot-formula">y = x²</span>
           </div>
         </section>
-        <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
+
 
         <section class="panel learning-panel" id="handoffPanel" aria-label="Перенос тренировки" hidden>
           <p id="handoffStatus" class="panel-note" role="status" hidden></p>
@@ -66,9 +73,11 @@
           <div id="otherSessions" class="other-sessions" hidden></div>
         </section>
 
+        <div class="study-grid">
+        <div class="study-modes">
         <section class="mode-section" aria-labelledby="modeTitle">
           <div class="section-heading-line">
-            <div><p class="eyebrow">НАЧНИ ЗАНИМАТЬСЯ</p><h2 class="section-title" id="modeTitle">Выбери режим</h2></div>
+            <div><h2 class="section-title" id="modeTitle">Тренировки</h2></div>
           </div>
           <div class="mode-grid">
             <button type="button" class="mode-card mode-random" id="randomBtn">
@@ -91,14 +100,16 @@
           <span><strong>Мой прогресс</strong><small><span id="homeDone">0</span> <span id="homeDoneNoun">ответов</span> · точность <span id="homeAccuracy">—</span></small></span>
           <span class="home-progress-arrow" aria-hidden="true">›</span>
         </button>
+        </div>
         <section class="daily-plan panel" aria-labelledby="dailyPlanTitle">
-          <div class="daily-plan-heading"><div><p class="eyebrow">ПЛАН ПО ТВОИМ РЕЗУЛЬТАТАМ</p><h2 id="dailyPlanTitle" class="section-title">План на сегодня</h2></div><span id="dailyPlanDate" class="daily-plan-date"></span></div>
+          <div class="daily-plan-heading"><div><h2 id="dailyPlanTitle" class="section-title">План на сегодня</h2></div><span id="dailyPlanDate" class="daily-plan-date"></span></div>
           <p id="dailyPlanSummary" class="panel-note"></p>
           <div id="dailyPlanItems" class="daily-plan-items"></div>
         </section>
+        </div>
         <section class="word-home-card" aria-labelledby="wordHomeTitle">
           <div class="word-home-heading">
-            <div><p class="eyebrow">ENGLISH · СЛОВА</p><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
+            <div><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
             <span class="word-home-icon" aria-hidden="true">Aa</span>
           </div>
           <div id="savedWordActions" class="learning-controls" hidden><button type="button" class="secondary-button" id="savedWords-technical"></button><button type="button" class="secondary-button" id="savedWords-general"></button></div>
@@ -123,7 +134,7 @@
           <article class="exam-feature home-exam-feature">
             <div class="exam-home-heading">
               <div class="exam-feature-icon" aria-hidden="true"><i class="clock-icon"></i></div>
-              <p class="exam-feature-kicker">ПОЛНЫЙ ФОРМАТ CSCA</p>
+              
             </div>
             <h2 id="examHomeTitle">Пробный экзамен</h2>
             <p class="exam-feature-description">По 12 случайных вопросов из каждого раздела в авторском пробнике. Ответы и подробные решения доступны после завершения.</p>
@@ -132,11 +143,12 @@
             <a class="home-exam-resource" href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener">Официальный образец CSCA <span aria-hidden="true">↗</span></a>
           </article>
         </section>
+        <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
       </div>
 
       <section class="app-tab practice-tab" id="practiceTab" hidden aria-labelledby="topicsTitle">
         <header class="page-heading">
-          <p class="eyebrow">CSCA · MATH</p>
+          
           <h1 id="topicsTitle" tabindex="-1">Практика</h1>
           <p>Выбери раздел программы, затем тему.</p>
         </header>
@@ -170,7 +182,7 @@
 
       <section class="app-tab reference-tab" id="referenceTab" hidden aria-labelledby="referenceTitle">
         <header class="page-heading">
-          <p class="eyebrow">ФОРМУЛЫ · ТЕОРИЯ · ПРИМЕРЫ</p>
+          
           <h1 id="referenceTitle" tabindex="-1">Справочник</h1>
           <p>Формулы, понятные алгоритмы, примеры и ограничения применения. Для производных также собраны частые ошибки и ловушки.</p>
         </header>
@@ -189,7 +201,7 @@
 
       <section class="app-tab profile-tab" id="profileTab" hidden aria-labelledby="profileTitle">
         <header class="page-heading">
-          <p class="eyebrow">ТВОЯ ПОДГОТОВКА</p>
+          
           <h1 id="profileTitle" tabindex="-1">Мой прогресс</h1>
           <p>Ответы и задания, к которым стоит вернуться.</p>
         </header>
@@ -487,7 +499,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h11.5A2.5 2.5 0 0 1 19 6v14H7a3 3 0 0 1-3-3V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M4 17a3 3 0 0 1 3-3h12M8 7h7M8 10h6"/></svg><span>Справочник</span>
     </button>
     <button class="nav-item" type="button" data-tab="profile" aria-label="Мой прогресс">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21c.5-4.1 3-6.5 7.5-6.5s7 2.4 7.5 6.5"/></svg><span>Я</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21c.5-4.1 3-6.5 7.5-6.5s7 2.4 7.5 6.5"/></svg><span>Профиль</span>
     </button>
   </nav>
 

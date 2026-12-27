@@ -2523,13 +2523,15 @@
     const context = canvas.getContext('2d');
     if (!context) return;
     const { width, height } = canvas;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    context.clearRect(0, 0, width, height);
     const originX = 288;
     const originY = 279;
     const scaleX = 59;
     const scaleY = 30;
 
     context.lineWidth = 1;
-    context.strokeStyle = '#c9ffe023';
+    context.strokeStyle = dark ? '#a4d3b629' : '#315b4a27';
     context.beginPath();
     for (let x = originX % scaleX; x < width; x += scaleX) {
       context.moveTo(x, 0);
@@ -2541,7 +2543,7 @@
     }
     context.stroke();
 
-    context.strokeStyle = '#c9ffe060';
+    context.strokeStyle = dark ? '#a4d3b673' : '#315b4a5a';
     context.beginPath();
     context.moveTo(0, originY);
     context.lineTo(width, originY);
@@ -2550,14 +2552,14 @@
     context.stroke();
 
     const curve = context.createLinearGradient(98, 0, 460, height);
-    curve.addColorStop(0, '#62d49d');
-    curve.addColorStop(0.55, '#dcffec');
-    curve.addColorStop(1, '#91e6ba');
+    curve.addColorStop(0, dark ? '#83bd9c' : '#41765d');
+    curve.addColorStop(0.55, dark ? '#b9e3cb' : '#1d543f');
+    curve.addColorStop(1, dark ? '#8ec6a6' : '#638675');
     context.strokeStyle = curve;
     context.lineWidth = 4;
     context.lineCap = 'round';
     context.shadowColor = '#82e6b170';
-    context.shadowBlur = 17;
+    context.shadowBlur = 0;
     context.beginPath();
     for (let x = -3.2; x <= 3.2; x += 0.035) {
       context.lineTo(originX + x * scaleX, originY - x * x * scaleY);
@@ -2566,7 +2568,7 @@
     context.shadowBlur = 0;
 
     for (const x of [-2, 0, 2]) {
-      context.fillStyle = '#e5fff0';
+      context.fillStyle = dark ? '#d1eddb' : '#244e3e';
       context.beginPath();
       context.arc(originX + x * scaleX, originY - x * x * scaleY, 5, 0, 2 * Math.PI);
       context.fill();
@@ -3413,5 +3415,6 @@
   paintDeferred();
   paintWordHome();
   drawHeroGraph();
+  document.addEventListener('csca-theme-change', drawHeroGraph);
   setupOfflineMode();
 })();
