@@ -5,12 +5,14 @@
     'cscaReviewSchedule','cscaFavorites','cscaFormulaFavorites','cscaExamHistory',
     'cscaEnglishWordStats','cscaEnglishWordReview','cscaFormulaRecall','cscaDailyPlan',
     'cscaDailyStats','cscaActiveSession','cscaSessionsByMode','cscaQuestionNotes','cscaQuestionReports'];
+  const optionalKeys = ['cscaAttemptHistory','cscaSavedWords','cscaExamDate','cscaTrainingTransfer','cscaLocalTransfer','cscaLearningSize'];
+  keys.push(...optionalKeys);
   const sessionKey = 'cscaCloudAuthV1', baselineKey = 'cscaCloudBaselineV1';
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
   const ownerKey = 'cscaCloudOwnerV1';
   const verifierKey = 'cscaCloudPkceV1';
   const dailyPlanKey = 'cscaDailyPlan';
-  const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode', 'cscaQuestionNotes', 'cscaQuestionReports']);
+  const deviceKeys = new Set(['cscaQuestionLanguage', 'cscaDailyPlan', 'cscaActiveSession', 'cscaSessionsByMode', 'cscaQuestionNotes', 'cscaQuestionReports','cscaLocalTransfer','cscaLearningSize']);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   const snapshot = () => ({ format: 1, values: Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])) });
@@ -36,10 +38,10 @@
     put('cscaTimingStats', { all: counters(ta.all,tb.all,['count','totalMs']),
       byTopic: combineMap(object(ta.byTopic),object(tb.byTopic),(x,y) => counters(x,y,['count','totalMs'])) });
     const [da, db] = pair('cscaDailyStats');
-    put('cscaDailyStats', combineMap(da,db,(x,y) => counters(x,y,['done','correct'])));
+    put('cscaDailyStats', combineMap(da,db,(x,y) => counters(x,y,['done','correct','count','totalMs'])));
     const [wa, wb] = pair('cscaEnglishWordStats');
     put('cscaEnglishWordStats', combineMap(wa,wb,(x,y) => counters(x,y,['seen','correct'])));
-    for (const key of ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites']) {
+    for (const key of ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaSavedWords']) {
       const x = parsed(local,key,[]), y = parsed(cloud,key,[]);
       put(key,[...new Set([...(Array.isArray(x)?x:[]),...(Array.isArray(y)?y:[])])]);
     }
@@ -47,12 +49,22 @@
       const [x,y] = pair(key);
       put(key,{ ...y, ...x });
     }
+    const [attemptsLocal, attemptsCloud] = pair('cscaAttemptHistory');
+    put('cscaAttemptHistory', combineMap(attemptsLocal, attemptsCloud, (left, right) => {
+      const entries = [...(Array.isArray(right) ? right : []), ...(Array.isArray(left) ? left : [])];
+      return [...new Map(entries.filter(entry => entry?.key).map(entry => [entry.key, entry])).values()]
+        .sort((a, b) => b.date - a.date).slice(0, 20);
+    }));
+    if (local.values.cscaExamDate != null) result.values.cscaExamDate = local.values.cscaExamDate;
+    const localTransfer = parsed(local, 'cscaTrainingTransfer', null);
+    const cloudTransfer = parsed(cloud, 'cscaTrainingTransfer', null);
+    if ((localTransfer?.expires || 0) > (cloudTransfer?.expires || 0)) put('cscaTrainingTransfer', localTransfer);
     const history = [...(Array.isArray(parsed(local,'cscaExamHistory',[])) ? parsed(local,'cscaExamHistory',[]) : []),
       ...(Array.isArray(parsed(cloud,'cscaExamHistory',[])) ? parsed(cloud,'cscaExamHistory',[]) : [])];
     put('cscaExamHistory', [...new Map(history.map((entry,i) => [entry?.startedAt ?? 'unknown-'+i, entry])).values()]
       .sort((x,y) => (y?.startedAt || 0)-(x?.startedAt || 0)).slice(0,30));
     // Keep this device's current session and preferences.
-    for (const key of ['cscaQuestionLanguage','cscaDailyPlan','cscaActiveSession','cscaSessionsByMode','cscaQuestionReports']) {
+    for (const key of ['cscaQuestionLanguage','cscaDailyPlan','cscaActiveSession','cscaSessionsByMode','cscaQuestionReports','cscaLocalTransfer','cscaLearningSize']) {
       if (local.values[key] != null) result.values[key] = local.values[key];
     }
     return result;
@@ -154,7 +166,8 @@
     setFlag(byId('cloudRestore'), 'hidden', !auth || !vaultEntries(auth.user.id).some(entry => !entry.restored));
   }
   async function digest(data, sharedOnly = false) {
-    const included = sharedOnly ? keys.filter(key => !deviceKeys.has(key)) : keys;
+    const included = keys.filter(key => (!sharedOnly || !deviceKeys.has(key)) &&
+      (!optionalKeys.includes(key) || (data.values[key] != null && data.values[key] !== 'null')));
     const normalized = { format: 1, values: Object.fromEntries(included.map(key => [key, data.values[key] ?? null])) };
     const bytes = new TextEncoder().encode(JSON.stringify(normalized));
     const hash = await crypto.subtle.digest('SHA-256', bytes);
@@ -245,6 +258,7 @@
   function cloudCopy(data, previous = null) {
     const result = { format: 1, values: { ...previous?.values, ...data.values } };
     for (const key of deviceKeys) result.values[key] = previous?.values?.[key] ?? null;
+    for (const key of optionalKeys) if (result.values[key] == null) delete result.values[key];
     return result;
   }
   function rememberBaseline(baseline) {
@@ -301,9 +315,10 @@
     const stats = parsed(data,'cscaStats',{});
     const words = parsed(data,'cscaEnglishWordStats',{});
     return count(stats.done) > 0 || Object.values(object(words)).some(v => count(v?.seen) > 0) ||
-      ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaExamHistory'].some(key => {
+      ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaExamHistory','cscaSavedWords'].some(key => {
         const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
-      }) || ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
+      }) || Boolean(parsed(data,'cscaExamDate',null)) ||
+      ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule','cscaAttemptHistory','cscaTrainingTransfer'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
   }
   function trainingOpen() {
     return Boolean(document.querySelector('#practiceView:not([hidden]), #englishView:not([hidden])'));

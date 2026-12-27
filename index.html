@@ -6,24 +6,25 @@
   <meta name="theme-color" content="#08090b">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=63"></script>
+  <script src="frame-guard.js?v=65"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=63">
-  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="manifest" href="manifest.json?v=65">
+  <link rel="stylesheet" href="style.css?v=65">
   <title>CSCA · Математика</title>
-  <script defer src="session-questions.js?v=63"></script>
-  <script defer src="sample-prototypes.js?v=63"></script>
-  <script defer src="questions.js?v=63"></script>
-  <script defer src="vocabulary.js?v=63"></script>
-  <script defer src="sync-config.js?v=63"></script>
-  <script defer src="daily-plan.js?v=63"></script>
-  <script defer src="past-papers.js?v=63"></script>
-  <script defer src="sync.js?v=63"></script>
-  <script defer src="app.js?v=63"></script>
+  <script defer src="session-questions.js?v=65"></script>
+  <script defer src="sample-prototypes.js?v=65"></script>
+  <script defer src="questions.js?v=65"></script>
+  <script defer src="vocabulary.js?v=65"></script>
+  <script defer src="sync-config.js?v=65"></script>
+  <script defer src="daily-plan.js?v=65"></script>
+  <script defer src="past-papers.js?v=65"></script>
+  <script defer src="sync.js?v=65"></script>
+  <script defer src="learning-tools.js?v=65"></script>
+  <script defer src="app.js?v=65"></script>
 </head>
 <body>
   <div class="shell">
@@ -54,6 +55,14 @@
         </section>
         <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
 
+        <section class="panel learning-panel" aria-label="Цель и продолжение">
+          <label for="examDate">Дата экзамена</label>
+          <input type="date" id="examDate">
+          <p id="examCountdown" class="panel-note"></p>
+          <p id="handoffStatus" class="panel-note" role="status" hidden></p>
+          <div id="handoffCard" hidden><button type="button" class="secondary-button" id="resumeHandoff">Продолжить с другого устройства</button><p id="handoffDetail" class="panel-note"></p></div>
+        </section>
+
         <section class="resume-session panel" id="resumeSessionCard" hidden aria-labelledby="resumeSessionTitle">
           <div class="resume-session-copy"><p class="eyebrow">НЕЗАКОНЧЕННАЯ СЕССИЯ</p><h2 id="resumeSessionTitle">Продолжить тренировку</h2><p id="resumeSessionDescription" class="panel-note"></p></div>
           <div class="resume-session-actions"><button type="button" class="primary-button" id="resumeSessionBtn">Продолжить →</button><button type="button" class="text-button" id="discardSessionBtn">Удалить сохранение</button></div>
@@ -75,6 +84,8 @@
               <span class="mode-copy"><strong>Своя тренировка</strong><small>Темы или тип, сложность и время</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
+            <button type="button" class="mode-card mode-random" id="speedBtn"><span class="mode-icon" aria-hidden="true">◷</span><span class="mode-copy"><strong>На скорость</strong><small>10 заданий за 10 минут</small></span></button>
+            <button type="button" class="mode-card mode-custom" id="adaptiveBtn"><span class="mode-icon" aria-hidden="true">↗</span><span class="mode-copy"><strong>Адаптивная тренировка</strong><small>Сложность меняется по ходу решения</small></span></button>
           </div>
         </section>
 
@@ -93,6 +104,7 @@
             <div><p class="eyebrow">ENGLISH · СЛОВА</p><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
             <span class="word-home-icon" aria-hidden="true">Aa</span>
           </div>
+          <div id="savedWordActions" class="learning-controls" hidden><button type="button" class="secondary-button" id="savedWords-technical"></button><button type="button" class="secondary-button" id="savedWords-general"></button></div>
           <p class="word-home-description">Переводи слова с русского на английский. Не помнишь — смахни карточку влево, слово вернётся позже.</p>
           <div class="word-deck-grid">
             <button type="button" class="word-deck-button technical" id="technicalWordsBtn">
@@ -242,13 +254,27 @@
           </button>
         </section>
         <section class="panel weekly-progress-panel" aria-labelledby="weeklyProgressTitle">
-          <h2 id="weeklyProgressTitle" class="section-title">Последние 7 дней</h2>
-          <p class="panel-note">Сколько заданий решено и точность по дням.</p>
+          <h2 id="weeklyProgressTitle" class="section-title">График прогресса</h2>
+          <div class="learning-controls">
+            <label>Период <select id="progressPeriod"><option value="7">Неделя</option><option value="30">Месяц</option><option value="all">Всё доступное время</option></select></label>
+            <label>Показатель <select id="progressMetric"><option value="done">Ответы</option><option value="accuracy">Точность</option><option value="time">Среднее время</option><option value="exam">Баллы за пробники</option></select></label>
+          </div>
+          <p class="panel-note" id="progressDescription"></p>
+          <h3>Оценка результата CSCA</h3>
+          <p class="panel-note" id="examForecast"></p>
+          <p class="panel-note" id="speedStats"></p>
+          <details class="disclosure">
+            <summary>Причины ошибок</summary>
+            <div class="disclosure-body"><p id="mistakeReasonEmpty" class="panel-note">Отмечай причины после неверных ответов.</p><ul id="mistakeReasonTotals"></ul></div>
+          </details>
+          <label for="learningSize">Размер текста и формул</label>
+          <select id="learningSize"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select>
           <div id="weeklyProgress" class="weekly-progress" role="img" aria-label="Прогресс за последние семь дней"></div>
         </section>
         <section class="panel topic-heatmap-panel" aria-labelledby="topicHeatmapTitle">
           <h2 id="topicHeatmapTitle" class="section-title">Карта тем</h2>
           <p class="panel-note">Нажми на тему, чтобы сразу потренироваться. Для надёжной оценки нужно хотя бы 3 ответа.</p>
+          <p class="panel-note">Освоено от 75% · Нужно закрепить от 50% · Слабая тема ниже 50% · Без ответов</p>
           <div id="topicHeatmap" class="topic-heatmap"></div>
         </section>
         <section class="panel topic-stats-panel" aria-labelledby="topicStatsTitle">
@@ -318,11 +344,19 @@
           <div class="prompt-tools">
             <span class="prompt-language" id="promptLanguage">Вопрос на английском</span>
             <div class="prompt-actions">
+              <button type="button" class="translate-button" id="graphBtn">График</button>
+              <button type="button" class="translate-button" id="questionHistoryBtn">История задания</button>
+              <button type="button" class="translate-button" id="sendHandoff" hidden>Продолжить на другом устройстве</button>
               <button type="button" class="favorite-toggle" id="favoriteQuestionBtn" aria-pressed="false" aria-label="Добавить задание в избранное">☆</button>
               <button type="button" class="translate-button" id="translateBtn">Перевести на русский</button>
             </div>
           </div>
 
+          <section id="promptGlossary" class="learning-glossary" hidden></section>
+          <section id="answerLearning" class="learning-controls" hidden>
+            <label id="mistakeReasonLabel">Причина ошибки <select id="mistakeReason"><option value="">Не выбрана</option><option value="formula">Не вспомнил формулу</option><option value="english">Не понял английский</option><option value="calculation">Ошибка в вычислениях</option><option value="careless">Невнимательность</option><option value="time">Не хватило времени</option></select></label>
+            <button type="button" class="secondary-button" id="similarBtn">Решить похожее</button>
+          </section>
           <details class="disclosure theory" id="theory">
             <summary><span class="disclosure-icon" aria-hidden="true">ƒ</span> Сначала теория по теме</summary>
             <div class="disclosure-body"><h2 id="theoryTitle"></h2><ol id="theoryText"></ol></div>
@@ -503,10 +537,19 @@
       <button type="button" class="pool-mode-button is-active" data-pool-mode="topic" aria-pressed="true">Выбрать темы</button>
       <button type="button" class="pool-mode-button" data-pool-mode="lesson" aria-pressed="false">Тип задачи</button>
     </div>
+    <div class="custom-search">
+      <label id="customSearchLabel" for="customSearch">Поиск тем</label>
+      <div class="custom-search-row">
+        <input type="search" class="search-input" id="customSearch" placeholder="Например, множества" autocomplete="off" spellcheck="false">
+        <button type="button" class="text-button" id="clearCustomSearch" hidden>Очистить</button>
+      </div>
+      <p class="custom-search-status" id="customSearchStatus" role="status" hidden></p>
+    </div>
     <fieldset id="customTopicChoices" class="custom-topic-choices"><legend>Темы</legend></fieldset>
     <fieldset id="customLessonChoices" class="custom-topic-choices" hidden><legend>Тип задачи</legend></fieldset>
     <div class="custom-settings">
       <label class="custom-difficulty-setting">Сложность<select id="customDifficulty"><option value="any">Любая</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select><small id="customDifficultyNote">Будут доступны варианты всех уровней для выбранных тем.</small></label>
+      <label class="custom-unseen"><input id="customUnseen" type="checkbox"> Только задания без ответа</label>
       <label>Число заданий<input id="customQuestionCount" type="number" min="1" max="1018" step="1" value="20" inputmode="numeric"></label>
       <label>Общее время<select id="customDuration"><option value="0">Без ограничений</option><option value="5">5 минут</option><option value="15">15 минут</option><option value="60">60 минут</option><option value="custom">Своё время</option></select></label>
       <label id="customDurationField" hidden>Своё время, минут<input id="customDurationMinutes" type="number" min="1" max="10080" step="1" value="20" inputmode="numeric"><small>Можно задать от 1 минуты до 7 дней.</small></label>
@@ -571,6 +614,23 @@
       <div id="examComparisonResult" class="exam-comparison-result"></div>
     </section>
     <div id="historyList" class="history-list"></div>
+  </dialog>
+  <dialog id="learningDialog" aria-labelledby="learningTitle">
+    <div class="dialog-heading"><h2 id="learningTitle"></h2><form method="dialog"><button class="quiet-button close-button" aria-label="Закрыть">×</button></form></div>
+    <div id="learningContent"></div>
+  </dialog>
+  <dialog id="graphDialog" aria-labelledby="graphTitle">
+    <div class="dialog-heading"><h2 id="graphTitle">Графический калькулятор</h2><form method="dialog"><button class="quiet-button close-button" aria-label="Закрыть">×</button></form></div>
+    <form id="graphForm" class="learning-controls">
+      <label>f(x) <input id="graphFirst" maxlength="200" value="x^2" required></label>
+      <label>g(x) <input id="graphSecond" maxlength="200" placeholder="Например, 2*x+1"></label>
+      <label>Интервал по обеим осям от −R до R <input id="graphRange" type="number" min="1" max="1000" value="5" required></label>
+      <label>Касательная к f в точке x <input id="graphPoint" type="number" step="any" placeholder="Необязательно"></label>
+      <button class="primary-button">Построить</button>
+    </form>
+    <p class="panel-note">Поддерживаются sin, cos, tan, sqrt, abs, ln, log, exp, pi и e. Умножение записывай через *.</p>
+    <canvas id="learningGraph" width="640" height="640" aria-label="Графики функций"></canvas>
+    <p id="graphSummary" class="panel-note" role="status"></p>
   </dialog>
 </body>
 </html>

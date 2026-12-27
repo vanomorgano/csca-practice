@@ -581,3 +581,23 @@ test('unknown cloud fields survive a full upload and disable the fast path', asy
   assert.equal(h.row.data.values.futureField,JSON.stringify({value:42}));
   assert.equal(JSON.parse(h.row.data.values.cscaStats).done,32);
 });
+
+test('training transfer is shared while the local resume pointer stays on its device', async () => {
+  const sender = harness({revision:0, baseline:0});
+  const checkpoint = {id:'transfer-1', expires:Date.now() + 60000,
+    session:{deck:['question-1'], index:0, questionPausedAt:Date.now()}};
+  sender.put('cscaTrainingTransfer', checkpoint);
+  sender.put('cscaLocalTransfer', checkpoint.id);
+  sender.put('cscaActiveSession', checkpoint.session);
+  await sender.events.DOMContentLoaded(); await settle();
+  assert.deepEqual(JSON.parse(sender.row.data.values.cscaTrainingTransfer), checkpoint);
+  assert.equal(sender.row.data.values.cscaLocalTransfer, undefined);
+  assert.equal(sender.row.data.values.cscaActiveSession, null);
+
+  const receiver = harness({baseline:0});
+  receiver.put('cscaStats',{done:0});
+  receiver.row = sender.row;
+  await receiver.events.DOMContentLoaded(); await settle();
+  assert.deepEqual(receiver.get('cscaTrainingTransfer'), checkpoint);
+  assert.equal(receiver.get('cscaLocalTransfer'), null);
+});
