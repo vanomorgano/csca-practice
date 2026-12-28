@@ -213,7 +213,7 @@ test('filters exam review and includes unanswered tasks after timeout', async ({
       answered: 2, correct: 1, skipped: 0,
       responses: [
         { id: cards[0].id, status: 'wrong', selected: 'other', elapsedMs: 10000 },
-        { id: cards[1].id, status: 'correct', selected: cards[1].answer, elapsedMs: 10000 }
+        { id: cards[1].id, status: 'correct', selected: cards[1].answer, elapsedMs: 81000 }
       ]
     }));
   });
@@ -221,6 +221,9 @@ test('filters exam review and includes unanswered tasks after timeout', async ({
   await page.locator('#resumeSessionBtn').click();
   await expect(page.locator('#result')).toBeVisible();
   await expect(page.locator('#examReviewList > details:visible')).toHaveCount(3);
+  await page.selectOption('#examReviewFilter','slow');
+  await expect(page.locator('#examReviewList > details:visible')).toHaveCount(1);
+  await expect(page.locator('#examReviewList > details:visible summary')).toContainText('81 с');
   await page.locator('#examReviewFilter').selectOption('wrong');
   await expect(page.locator('#examReviewList > details:visible')).toHaveCount(1);
   await expect(page.locator('#examReviewList > details:visible')).toHaveAttribute('data-status', 'wrong');
@@ -296,4 +299,42 @@ test('keeps copy management compact at phone and tablet widths', async ({ page }
     words: [...element.querySelectorAll('.glossary-word')].map(word => getComputedStyle(word).fontSize)
   })).then(font => font.words.every(size => size === font.prompt))).toBe(true);
   await page.screenshot({ path: '/tmp/csca-minimal-question.png', fullPage: true });
+});
+
+test('remember paper and select only search matches',async({page})=>{
+ await page.goto('./');
+ await page.selectOption('#mockPaper','');
+ await page.reload();
+ await expect(page.locator('#mockPaper')).toHaveValue('');
+ await page.click('#customBtn');
+ await page.fill('#customSearch','тригонометрия');
+ await page.click('#selectAllTopics');
+ await page.fill('#customSearch','');
+ await expect(page.locator('[name=customTopic]:checked')).toHaveCount(1);
+ await expect(page.locator('[name=customTopic]:checked')).toHaveValue('trig');
+ await page.fill('#customSearch','xxmissing');
+ await expect(page.locator('#selectAllTopics')).toBeDisabled();
+});
+
+test('graph inputs stay separate with focus and accept coefficients', async ({page}) => {
+  await page.goto('./');
+  await page.click('#speedBtn');
+  await page.click('#questionTools > summary');
+  await page.click('#graphBtn');
+  for (const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1366,768]]) {
+    await page.setViewportSize({width,height});
+    await page.fill('#graphFirst','-2x/(x-2)');
+    await page.fill('#graphSecond','2x+1');
+    const boxes = await page.locator('#graphForm input').evaluateAll(inputs =>
+      inputs.map(input => input.getBoundingClientRect().toJSON()));
+    for (const [i,a] of boxes.entries()) {
+      expect(a.left).toBeGreaterThanOrEqual(0);
+      expect(a.right).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i+1)) {
+        expect(a.right+6 <= b.left || a.bottom+6 <= b.top).toBeTruthy();
+      }
+    }
+    await page.click('#graphForm button');
+    await expect(page.locator('#graphSummary')).toContainText('g — зелёный');
+  }
 });

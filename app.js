@@ -309,9 +309,10 @@
     const ordinaryMath = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
     const group = String.raw`\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)`;
     const term = String.raw`[−-]?(?:\d*√(?:${group}|[\dA-Za-z]+)|\|[^|/\n]+\||[\dA-Za-zα-ωΑ-Ωπ₀-₉ₐₓᵦᵧₙₖᵥₘₚ⁰¹²³⁴⁵⁶⁷⁸⁹⁻′]+(?:${group})?|${group})`;
-    const quotient = String.raw`(?<![\p{L}\d/:])(?:${term})\s*[/⁄∕]\s*(?:${term})(?![\p{L}\d/])`;
+    const quotient = String.raw`(?:${term})\s*[/⁄∕]\s*(?:${term})(?![\p{L}\d/])`;
     const vulgar = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
-    const special = new RegExp(ordinaryMath.source.replace('|√', '') + '|' + fractionPattern + '|' + quotient + '|[' + vulgar + ']|√', 'gu');
+    const fractionalBase = /\(([−-]?\d+)\s*[/⁄∕]\s*(\d+)\)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+|\^[−-]?\d+)/u;
+    const special = new RegExp(ordinaryMath.source.replace('|√', '') + '|' + fractionalBase.source + '|' + fractionPattern + '|' + quotient + '|[' + vulgar + ']|√', 'gu');
     const math = (tag, content) => {
       const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', tag);
       if (content !== undefined) element.textContent = content;
@@ -350,7 +351,15 @@
     while ((match = special.exec(value))) {
       let end = special.lastIndex;
       let node;
-      if (/[/⁄∕]/u.test(match[0]) && !match[4] && !match[0].startsWith('log')) {
+      const poweredFraction = match[0].match(fractionalBase);
+      if (poweredFraction) {
+        const [, numerator, denominator, power] = poweredFraction;
+        const base = math('mrow');
+        base.append(math('mo', '('), fraction(numerator, denominator), math('mo', ')'));
+        node = math('msup');
+        node.append(base, math('mn', decode(power.replace(/^\^/, ''), superscript, plainSuperscript)));
+      } else if (/[/⁄∕]/u.test(match[0]) && !match[4] && !match[0].startsWith('log')) {
+        if (match.index && /[\p{L}\d/:]/u.test(value[match.index - 1])) continue;
         let depth = 0;
         const divider = [...match[0]].findIndex(char => {
           if (char === '(' || char === '[') depth++;
@@ -955,6 +964,9 @@
     input.setAttribute('aria-controls', list.id);
     byId('clearCustomSearch').hidden = !input.value;
     const status = byId('customSearchStatus');
+    const selectAll = byId('selectAllTopics');
+    selectAll.textContent = query ? 'Только найденные' : isTopic ? 'Выбрать все темы' : 'Выбрать все типы';
+    selectAll.disabled = !visible;
     status.hidden = !query;
     status.textContent = visible ? 'Найдено: ' + visible : 'Ничего не найдено. Попробуй другое слово.';
   }
@@ -3145,6 +3157,15 @@
   }).observe(byId('cloudControls'), { attributes: true, attributeFilter: ['hidden'] });
 
   byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
+  const mockPicker = byId('mockPaper');
+  const lastPaper = load('cscaLastMockPaper');
+  if (typeof lastPaper === 'string' && Array.from(mockPicker.options).some(option => option.value === lastPaper)) {
+    mockPicker.value = lastPaper;
+  }
+  mockPicker.addEventListener('change', () => {
+    try { localStorage.setItem('cscaLastMockPaper', JSON.stringify(mockPicker.value)); }
+    catch { /* The picker remains usable when storage is disabled. */ }
+  });
   byId('mockBtn').addEventListener('click', () => {
     const month = byId('mockPaper').value;
     const paper = window.CSCA.examPapers[month];
@@ -3167,7 +3188,7 @@
   });
   byId('selectAllTopics').addEventListener('click', () => {
     const name = poolMode === 'topic' ? 'customTopic' : 'customLesson';
-    document.querySelectorAll('input[name="' + name + '"]').forEach(input => { input.checked = true; });
+    document.querySelectorAll('input[name="' + name + '"]').forEach(input => { input.checked = !input.closest(".custom-topic-option").hidden; });
     updateCustomAvailable();
   });
   byId('clearTopics').addEventListener('click', () => {
@@ -3186,7 +3207,6 @@
     }
     byId('customTopicChoices').hidden = poolMode !== 'topic';
     byId('customLessonChoices').hidden = poolMode !== 'lesson';
-    byId('selectAllTopics').textContent = poolMode === 'topic' ? 'Выбрать все темы' : 'Выбрать все типы';
     filterCustomChoices();
     updateCustomAvailable();
   }));

@@ -171,7 +171,7 @@ test('проходит все 60 новых карточек с переводо
   });
   expect(cards).toHaveLength(60);
   await page.reload();
-  await expect(page.locator('#bankCount')).toHaveText('1018');
+  await expect(page.locator('#bankCount')).toHaveText('1103');
   await page.locator('#resumeSessionBtn').click();
   for (const [index,card] of cards.entries()) {
     await expect(page.locator('#qcount')).toHaveText((index+1)+' / 60');

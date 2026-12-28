@@ -6,28 +6,28 @@
   <meta name="theme-color" content="#f4f3ec">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=74"></script>
+  <script src="frame-guard.js?v=75"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=74">
-  <script src="theme.js?v=74"></script>
-  <link rel="stylesheet" href="style.css?v=74">
-  <link rel="stylesheet" href="design.css?v=74">
+  <link rel="manifest" href="manifest.json?v=75">
+  <script src="theme.js?v=75"></script>
+  <link rel="stylesheet" href="style.css?v=75">
+  <link rel="stylesheet" href="design.css?v=75">
   <title>CSCA · Пробный дизайн</title>
-  <script defer src="session-questions.js?v=74"></script>
-  <script defer src="sample-prototypes.js?v=74"></script>
-  <script defer src="questions.js?v=74"></script>
-  <script defer src="vocabulary.js?v=74"></script>
-  <script defer src="sync-config.js?v=74"></script>
-  <script defer src="daily-plan.js?v=74"></script>
-  <script defer src="past-papers.js?v=74"></script>
-  <script defer src="sync.js?v=74"></script>
-  <script defer src="learning-tools.js?v=74"></script>
-  <script defer src="archive.js?v=74"></script>
-  <script defer src="app.js?v=74"></script>
+  <script defer src="session-questions.js?v=75"></script>
+  <script defer src="sample-prototypes.js?v=75"></script>
+  <script defer src="questions.js?v=75"></script>
+  <script defer src="vocabulary.js?v=75"></script>
+  <script defer src="sync-config.js?v=75"></script>
+  <script defer src="daily-plan.js?v=75"></script>
+  <script defer src="past-papers.js?v=75"></script>
+  <script defer src="sync.js?v=75"></script>
+  <script defer src="learning-tools.js?v=75"></script>
+  <script defer src="archive.js?v=75"></script>
+  <script defer src="app.js?v=75"></script>
 </head>
 <body>
   <div class="shell">
@@ -133,19 +133,16 @@
 
         <section class="exam-home-section" aria-labelledby="examHomeTitle">
           <article class="exam-feature home-exam-feature">
-            <div class="exam-home-heading">
-              <div class="exam-feature-icon" aria-hidden="true"><i class="clock-icon"></i></div>
-              
-            </div>
             <h2 id="examHomeTitle">Пробный экзамен</h2>
-            <select id="mockPaper" aria-label="Вариант пробного экзамена">
-              <option value="apr-2026">Апрель 2026 · архив</option>
-              <option value="jun-2026">Июнь 2026 · архив</option>
-              <option value="">Случайный · по структуре архива</option>
-            </select>
-            <div class="exam-specs"><span><strong>48</strong><small>вопросов</small></span><span><strong>60</strong><small>минут всего</small></span><span><strong>75</strong><small>секунд на вопрос</small></span></div>
-            <button type="button" class="primary-button" id="mockBtn">Начать полную тренировку <span aria-hidden="true">→</span></button>
-            <a class="home-exam-resource" href="https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf" target="_blank" rel="noopener">Официальный образец CSCA <span aria-hidden="true">↗</span></a>
+            <div class="mock-picker">
+              <select id="mockPaper" aria-label="Вариант пробного экзамена">
+                <option value="apr-2026">Апрель 2026 · архив</option>
+                <option value="jun-2026">Июнь 2026 · архив</option>
+                <option value="">Случайный · по структуре архива</option>
+              </select>
+            </div>
+            <p class="mock-meta">48 заданий · 60 минут · 75 с в среднем</p>
+            <button type="button" class="primary-button" id="mockBtn">Начать пробник <span aria-hidden="true">→</span></button>
           </article>
         </section>
         <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
@@ -555,7 +552,7 @@
       <h2 id="customPracticeTitle">Своя тренировка</h2>
       <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
     </div>
-    <p class="dialog-note">Выбери темы или один тип задачи, уровень, число вопросов и время. Уровень определяется способом решения; вопросы не повторяются.</p>
+    <p class="dialog-note">Выбери темы или типы задач. Задания не повторяются.</p>
     <div class="custom-select-tools">
       <button type="button" class="text-button" id="selectAllTopics">Выбрать все</button>
       <button type="button" class="text-button" id="clearTopics">Снять выбор</button>
@@ -651,12 +648,12 @@
     <div class="dialog-heading"><h2 id="graphTitle">Графический калькулятор</h2><form method="dialog"><button class="quiet-button close-button" aria-label="Закрыть">×</button></form></div>
     <form id="graphForm" class="learning-controls">
       <label>f(x) <input id="graphFirst" maxlength="200" value="x^2" required></label>
-      <label>g(x) <input id="graphSecond" maxlength="200" placeholder="Например, 2*x+1"></label>
+      <label>g(x) <input id="graphSecond" maxlength="200" placeholder="Например, 2x+1"></label>
       <label>Интервал по обеим осям от −R до R <input id="graphRange" type="number" min="1" max="1000" value="5" required></label>
       <label>Касательная к f в точке x <input id="graphPoint" type="number" step="any" placeholder="Необязательно"></label>
       <button class="primary-button">Построить</button>
     </form>
-    <p class="panel-note">Поддерживаются sin, cos, tan, sqrt, abs, ln, log, exp, pi и e. Умножение записывай через *.</p>
+    <p class="panel-note">Поддерживаются sin, cos, tan, sqrt, abs, ln, log, exp, pi и e. Для коэффициента перед x можно писать 2x.</p>
     <canvas id="learningGraph" width="640" height="640" aria-label="Графики функций"></canvas>
     <p id="graphSummary" class="panel-note" role="status"></p>
   </dialog>

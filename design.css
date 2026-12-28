@@ -203,3 +203,33 @@
 #mockPaper option { color:CanvasText; background:Canvas; }
 math[display="inline"] { max-width:100%; overflow-x:auto; vertical-align:middle; }
 .choice-value, #prompt { min-width:0; overflow-x:auto; }
+.home-exam-feature .mock-meta { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; text-wrap: balance; }
+.home-exam-feature #mockPaper { background:var(--field); border-color:var(--line); padding:10px; min-height:46px; margin:12px 0 8px; }
+.mock-picker { position: relative; margin: 14px 0; }
+.home-exam-feature .mock-picker #mockPaper {
+  appearance: none;
+  margin: 0;
+  padding-inline-end: 40px;
+}
+.mock-picker::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+#graphForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#graphForm input { width: 100%; min-width: 0; }
+#graphForm button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 480px) {
+  #graphForm { grid-template-columns: minmax(0, 1fr); }
+}

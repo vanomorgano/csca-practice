@@ -5,11 +5,11 @@
     const source = expression.toLowerCase().replace(/\s+/gu, '').replace(/−/gu, '-')
       .replace(/[·×]/gu, '*').replace(/÷/gu, '/').replace(/²/gu, '^2').replace(/³/gu, '^3');
     if (!source || source.length > 200) throw new Error('Введи выражение длиной до 200 символов.');
-    const tokens = source.match(/(?:\d+(?:\.\d*)?|\.\d+)|[a-z]+|[+*/^()-]|./gu) || [];
+    const tokens = source.replace(/([\d.])x(?![a-z])/gu, '$1*x').match(/(?:\d+(?:\.\d*)?|\.\d+)|[a-z]+|[+*/^()-]|./gu) || [];
     const functions = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt,
       abs: Math.abs, ln: Math.log, log: Math.log10, exp: Math.exp };
     let index = 0;
-    const invalid = () => { throw new Error('Проверь выражение и скобки. Пиши умножение через *, например 2*x.'); };
+    const invalid = () => { throw new Error('Проверь выражение и скобки. Число перед x можно писать без знака умножения.'); };
     function atom() {
       const token = tokens[index++];
       if (token === '(') {
