@@ -2134,10 +2134,13 @@
       byModule.set(item.module, current);
       const card = create('details', 'exam-review-item');
       card.dataset.status = response.status || 'unanswered';
+      const measured = ['wrong','correct'].includes(response.status) && Number.isFinite(response.elapsedMs) && response.elapsedMs > 0;
+      card.dataset.slow = String(measured && response.elapsedMs > questionDuration);
       card.open = index === 0;
       const summary = create('summary', 'exam-review-summary');
       const title = create('span', 'exam-review-copy');
       title.append(create('strong', '', (index + 1) + '. ' + item.lesson), create('small', '', response.status === 'correct' ? 'Верно' : response.status === 'wrong' ? 'Ошибка' : response.status === 'skipped' ? 'Отложено' : 'Без ответа'));
+      if (measured) title.querySelector('small').append(' · ' + Math.ceil(response.elapsedMs / 1000) + ' с');
       summary.append(title, create('span', 'exam-review-arrow', '⌄'));
       card.append(summary);
       const body = create('div', 'exam-review-body');
@@ -2169,6 +2172,11 @@
         const module = modules.find(entryModule => entryModule.id === moduleId);
         return (module?.displayTitle || moduleId) + ' · ' + result.correct + '/' + result.total;
       }).join('   ·   ') + '   ·   всего верно ' + correctCount + '/' + entry.total;
+    const slowCount = list.querySelectorAll('[data-slow="true"]').length;
+    const slowOption = byId('examReviewFilter').querySelector('[value="slow"]');
+    slowOption.textContent = 'Дольше 75 с · ' + slowCount;
+    slowOption.hidden = !slowCount;
+    slowOption.disabled = !slowCount;
     byId('examReviewFilter').value = 'all';
     filterExamReview();
   }
@@ -2177,7 +2185,8 @@
     const filter = byId('examReviewFilter').value;
     const cards = [...byId('examReviewList').querySelectorAll('details')];
     for (const card of cards) {
-      card.hidden = filter === 'wrong' ? card.dataset.status !== 'wrong' :
+      card.hidden = filter === 'slow' ? card.dataset.slow !== 'true' :
+        filter === 'wrong' ? card.dataset.status !== 'wrong' :
         filter === 'unanswered' ? !['skipped', 'unanswered'].includes(card.dataset.status) : false;
     }
     const visible = cards.filter(card => !card.hidden);
