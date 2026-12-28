@@ -3,10 +3,11 @@
 
   const { modules, questions } = window.CSCA;
   const byId = id => document.getElementById(id);
-  const questionById = new Map(questions.map(item => [item.id, item]));
+  const allQuestions = questions.concat(Object.values(window.CSCA.examPapers || {}).flat());
+  const questionById = new Map(allQuestions.map(item => [item.id, item]));
   const pastPapers = window.CSCAPastPapers;
   const sessionTitles = new Map(pastPapers.sessions.map(session => [session.id, session.title]));
-  const questionLookup = new Map(questions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu, item]]));
+  const questionLookup = new Map(allQuestions.flatMap(item => [[item.id, item], [item.prompt, item], [item.promptRu || item.prompt, item]]));
   const topicLookup = new Map(modules.flatMap(module => module.groups.map(group => [group.id, group])));
   const officialMathSample = 'https://csca.cn/files/CSCA_%E6%95%B0%E5%AD%A6%E6%A0%B7%E9%A2%98_Mathematics%20Sample.pdf';
   // Question numbers and one-based PDF pages of the English version.
@@ -270,6 +271,16 @@
   }
 
   function renderMathText(container, value) {
+    if (typeof value === 'string' && value.includes('\\(')) {
+      container.replaceChildren();
+      for (const token of value.split(/(\\\(.*?\\\))/g)) {
+        const xml = window.CSCA.formulas?.[token];
+        if (typeof xml !== 'string') { container.append(token); continue; }
+        const math = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
+        container.append(math.localName === 'math' ? document.importNode(math, true) : token);
+      }
+      return;
+    }
     // Render the bank's roots, logarithm bases and fractional powers as MathML.
     const special = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
     const math = (tag, content) => {
@@ -995,7 +1006,7 @@
       modeKey,
       label,
       timed: hasTimer,
-      examMode: Boolean(options.balancedModules),
+      examMode: Boolean(options.balancedModules || options.fixedPaper),
       adaptive: Boolean(options.adaptive),
       adaptivePoolIds: options.adaptive ? deck.slice(requestedCount).map(item => item.id) : [],
       adaptiveLevel: 'medium', adaptiveCorrect: 0,
@@ -1082,7 +1093,7 @@
     byId('questionLessonBtn').setAttribute('aria-label', 'Открыть задания типа ' + item.lesson);
     updatePromptText(item);
     byId('theory').open = false;
-    byId('theory').hidden = active.examMode;
+    byId('theory').hidden = active.examMode || !item.theory.length;
     byId('theoryTitle').textContent = item.lesson;
     fillList(byId('theoryText'), item.theory);
     byId('questionNote').hidden = active.examMode;
@@ -1102,7 +1113,7 @@
     const previousOrder = active.choiceOrders[item.id];
     const validOrder = Array.isArray(previousOrder) && previousOrder.length === item.options.length &&
       new Set(previousOrder).size === item.options.length && previousOrder.every(value => item.options.includes(value));
-    const order = item.source?.official ? item.options.slice() : (validOrder ? previousOrder : shuffle(item.options));
+    const order = item.source?.official || item.archive ? item.options.slice() : (validOrder ? previousOrder : shuffle(item.options));
     active.choiceOrders[item.id] = order;
     choiceButtons = order.map((value, index) => {
       const button = create('button', 'choice');
@@ -1649,7 +1660,7 @@
     renderMathText(byId('prompt'), getPrompt(item));
     paintGlossary();
     const source = byId('questionSource');
-    source.hidden = !item.source && !item.inspiredBy;
+    source.hidden = active.examMode || !item.source && !item.inspiredBy;
     source.replaceChildren();
     if (item.inspiredBy) {
       const link = create('a', '', 'Похожий номер официального образца · № ' + item.inspiredBy.number + ' ↗');
@@ -1665,7 +1676,8 @@
       link.rel = 'noopener noreferrer';
       source.append(item.source.official ? 'Официальный источник · ' : 'По сторонней публикации · ', link);
     }
-    byId('promptLanguage').textContent = promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
+    byId('translateBtn').hidden = !item.promptRu;
+    byId('promptLanguage').textContent = !item.promptRu || promptLanguage === 'en' ? 'Вопрос на английском' : 'Вопрос на русском';
     byId('translateBtn').textContent = promptLanguage === 'en' ? 'Перевести на русский' : 'Показать на английском';
     byId('translateBtn').setAttribute('aria-label', byId('translateBtn').textContent);
     const isFavorite = favorites.has(item.id);
@@ -2621,7 +2633,7 @@
       byId('quiz').hidden = true;
       byId('examClock').hidden = true;
       byId('pausePanel').hidden = false;
-      byId('pauseTheory').hidden = active.examMode;
+      byId('pauseTheory').hidden = active.examMode || !active.deck[active.index].theory.length;
       byId('pauseTheory').open = false;
       fillList(byId('pauseTheoryText'), active.deck[active.index].theory);
       byId('pauseBtn').textContent = '▶ Продолжить';
@@ -3066,7 +3078,12 @@
   }).observe(byId('cloudControls'), { attributes: true, attributeFilter: ['hidden'] });
 
   byId('randomBtn').addEventListener('click', () => start(questions, 'Случайная практика', false, 'home'));
-  byId('mockBtn').addEventListener('click', () => start(questions, mockLabel, true, 'home', { balancedModules: true }));
+  byId('mockBtn').addEventListener('click', () => {
+    const month = byId('mockPaper').value;
+    const paper = window.CSCA.examPapers[month];
+    if (paper) start(paper, 'Пробный экзамен' + ' · ' + sessionTitles.get(month), true, 'home', { preserveOrder: true, fixedPaper: true });
+    else start(questions, mockLabel, true, 'home', { balancedModules: true });
+  });
   byId('customBtn').addEventListener('click', () => {
     byId('customSearch').value = '';
     filterCustomChoices();
