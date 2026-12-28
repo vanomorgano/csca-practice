@@ -175,28 +175,23 @@ test('derivative questions accept symbolic function answers, not only numbers', 
   assert.ok(derivativeQuestions.some(question => question.prompt.includes('x^(4/5)') && question.answer === '(4/5) · x^(−1/5)'), 'the x^(4/5) example should differentiate to (4/5) · x^(−1/5)');
 });
 
-test('a practice mock has 48 unique questions with the documented app-created module balance', () => {
+test('random mocks follow all five archive orders without repeating prompts', () => {
+  const orders = ['SSIEQATEEEAIQAETQATEATQEAETAAETAATTETTATQEAAVZQP', 'SSIQEATEEAEIQAAQAAATQIETAAEAETAAATETTTTQEAAVAZQP', 'SSIEATEETQIQATQAAAEATQIAETAAEATAATTEATTTQIAVAZQP', 'SSAIEATEAEEIQAQTQAAATQAIETAAQETAATTETTTAQEAVQZQP', 'SSIEATEEEIAQATAQAAATQIEQTAAAEQTAATETTTTAQEAVQZQP'];
+  const codes = {sets:'S', inequalities:'I', 'elementary-functions':'E', trig:'T', sequences:'Q',
+    'analytic-geometry':'A', vectors:'V','complex-numbers':'Z',probability:'P'};
   let state = 17;
-  const random = () => {
-    state = (state * 48271) % 2147483647;
-    return state / 2147483647;
-  };
-  const deck = createBalancedMockDeck(random);
-  assert.equal(deck.length, 48);
-  assert.equal(new Set(deck.map(question => question.id)).size, 48);
-
-  for (const module of modules) {
-    const moduleQuestions = deck.filter(question => question.module === module.id);
-    assert.equal(moduleQuestions.length, 12, `${module.id} should contribute 12 questions`);
-    const base = Math.floor(12 / module.groups.length);
-    const max = Math.ceil(12 / module.groups.length);
-    for (const group of module.groups) {
-      const count = moduleQuestions.filter(question => question.group === group.id).length;
-      assert.ok(count === base || count === max, `${group.title} has an unexpected quota of ${count}`);
-    }
+  for (let i=0; i<500; i++) {
+    let first = true;
+    const deck = createBalancedMockDeck(() => {
+      if (first) { first=false; return (i%5 + 0.5)/5; }
+      state = (state * 48271) % 2147483647;
+      return state / 2147483647;
+    });
+    assert.equal(deck.length,48);
+    assert.equal(deck.map(q=>codes[q.group]).join(''),orders[i%5]);
+    assert.equal(new Set(deck.map(q=>q.promptEn)).size,48);
+    assert.ok(deck.every(q=>!q.source && q.options.includes(q.answer)));
   }
-
-  assert.deepEqual(new Set(deck.map(question => question.difficulty)), new Set(['easy', 'medium', 'hard']));
 });
 
 test('every generated answer in the new families matches an independent calculation', () => {

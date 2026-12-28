@@ -51,7 +51,7 @@
   const wordById = new Map(wordBank.map(item => [item.id, item]));
   const examSize = 48;
   const examDuration = 60 * 60 * 1000;
-  const mockLabel = 'Пробный экзамен · сбалансированный авторский вариант';
+  const mockLabel = 'Пробный экзамен · по структуре архива';
   const questionDuration = examDuration / examSize;
   const reviewIntervals = [1, 3, 7, 14, 30].map(days => days * 86400000);
   const customDifficultyLevels = {

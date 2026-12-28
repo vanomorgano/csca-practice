@@ -1662,35 +1662,48 @@
   });
   const questions = [...generatedQuestions, ...sessionQuestions, ...prototypeQuestions];
 
-  function shuffleWith(items, random) {
-    const result = items.slice();
-    for (let index = result.length - 1; index > 0; index--) {
-      const swapIndex = Math.floor(random() * (index + 1));
-      [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-    }
-    return result;
-  }
+  // CSCA-Math-240.pdf, chronological order. See EXAM_REVIEW.md.
+  const examOrders = [
+    'SSIEQATEEEAIQAETQATEATQEAETAAETAATTETTATQEAAVZQP',
+    'SSIQEATEEAEIQAAQAAATQIETAAEAETAAATETTTTQEAAVAZQP',
+    'SSIEATEETQIQATQAAAEATQIAETAAEATAATTEATTTQIAVAZQP',
+    'SSAIEATEAEEIQAQTQAAATQAIETAAQETAATTETTTAQEAVQZQP',
+    'SSIEATEEEIAQATAQAAATQIEQTAAAEQTAATETTTTAQEAVQZQP',
+  ];
+  const examGroups = {
+    S: 'sets', I: 'inequalities', E: 'elementary-functions', T: 'trig',
+    Q: 'sequences', A: 'analytic-geometry', V: 'vectors', Z: 'complex-numbers', P: 'probability'
+  };
 
   function createBalancedMockDeck(random = Math.random) {
-    const questionsPerModule = 48 / modules.length;
-    if (!Number.isInteger(questionsPerModule)) throw new Error('Число вопросов не делится поровну между разделами.');
-
-    const deck = [];
-    for (const module of modules) {
-      const groups = shuffleWith(module.groups, random);
-      const perGroup = Math.floor(questionsPerModule / groups.length);
-      let remainder = questionsPerModule % groups.length;
-
-      for (const group of groups) {
-        const count = perGroup + (remainder-- > 0 ? 1 : 0);
-        const pool = [...generatedQuestions, ...prototypeQuestions].filter(item => item.module === module.id && item.group === group.id);
-        if (pool.length < count) throw new Error('Недостаточно вопросов для пробника: ' + group.title);
-        deck.push(...shuffleWith(pool, random).slice(0, count));
-      }
+    const order = examOrders[Math.floor(random() * examOrders.length)];
+    const pools = new Map();
+    const seen = new Set();
+    const counts = new Map();
+    const inequalityTypes = ['Квадратное неравенство', 'Рациональное неравенство',
+      'Свойства строгих неравенств', 'Логарифмическое неравенство'];
+    let inequality = 0;
+    for (const q of [...generatedQuestions, ...prototypeQuestions]) {
+      if (q.group === 'probability' && /среднее|дисперсия|нормального|медиана/i.test(q.lesson)) continue;
+      if (!pools.has(q.group)) pools.set(q.group, []);
+      pools.get(q.group).push(q);
     }
-
-    if (deck.length !== 48) throw new Error('Сбалансированный пробник должен содержать 48 вопросов.');
-    return shuffleWith(deck, random);
+    return Array.from(order, (code, index) => {
+      const group = examGroups[code];
+      const preferred = code === 'I' ? inequalityTypes[inequality++] :
+        index === 1 && order !== examOrders[4] ? 'Пересечение интервалов' : null;
+      const available = pools.get(group).filter(q => !seen.has(q.promptEn));
+      const exact = available.filter(q => q.lesson === preferred);
+      const candidates = exact.length ? exact : available;
+      const frequency = q => counts.get(q.lesson) || 0;
+      const minimum = Math.min(...candidates.map(frequency));
+      const choices = candidates.filter(q => frequency(q) === minimum);
+      if (!choices.length) throw new Error('Недостаточно заданий по теме ' + group);
+      const item = choices[Math.floor(random() * choices.length)];
+      counts.set(item.lesson, minimum + 1);
+      seen.add(item.promptEn);
+      return item;
+    });
   }
 
   window.CSCA = { modules, questions, createBalancedMockDeck };

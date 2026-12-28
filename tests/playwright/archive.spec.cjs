@@ -39,3 +39,17 @@ test('archive in topics and random practice',async({page})=>{
  await expect(page.locator('#qcount')).toHaveText('1 / 1103');
  expect(await page.evaluate(()=>JSON.parse(localStorage.cscaActiveSession).deck.filter(id=>/^past-(dec-2025|jan-2026|mar-2026)-/.test(id)).length)).toBe(130);
 });
+test('random archive pattern and resume',async({page})=>{
+ await page.goto('./');
+ await page.selectOption('#mockPaper',{value:''});
+ await page.click('#mockBtn');
+ await expect(page.locator('#qcount')).toHaveText('1 / 48');
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.cscaActiveSession));
+ const saved=await read();
+ expect(saved.examMode).toBe(true);
+ expect(await page.evaluate(ids=>ids.map(id=>window.CSCA.questions.find(q=>q.id===id).group),saved.deck.slice(-3))).toEqual(['complex-numbers','sequences','probability']);
+ await page.reload();
+ await page.selectOption('#mockPaper',{value:''});
+ await page.click('#mockBtn');
+ expect((await read()).deck).toEqual(saved.deck);
+});
