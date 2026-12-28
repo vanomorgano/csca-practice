@@ -270,19 +270,48 @@
     }));
   }
 
+  // Explicit boundaries keep adjacent terms and function arguments outside the fraction.
+  const referenceFractions = [
+    '(c − b)/a', '−b/a', 'c/a', '−b/(2a)', '1/x²', '1/x',
+    '[f(a + h) − f(a)]/h', 'f/g', '(f′g − fg′)/g²',
+    'u′/(u ln a)', 'u′/u', 'u′/cos²u', 'u′/sin²u', 'u′/√(1−u²)',
+    'u′/(1+u²)', 'u′/(|u|√(u²−1))', '1 / f′(f⁻¹(x))', 'Fₓ/Fᵧ',
+    'sin x / cos x', 'n(a₁ + aₙ)/2', 'a₁(qⁿ − 1)/(q − 1)',
+    'x²/a²', 'y²/b²', 'm/n', 'P(A ∩ B) / P(B)',
+    '(x₁f₁ + x₂f₂ + … + xₖfₖ)/(f₁ + f₂ + … + fₖ)',
+    '4πr³/3', '(x − a)/(x − b)', '(y₂ − y₁)/(x₂ − x₁)',
+    '(x₁ + x₂)/2', '(y₁ + y₂)/2', '(z₁ + z₂)/2', 'aᵐ/aⁿ', '1/aⁿ',
+    '(−b ± √D)/(2a)', 'Sосн·h/3', 'πr²h/3'
+  ];
+  const fractionPattern = referenceFractions.map(text => Array.from(text, char =>
+    '.+*?^$()[]{}|'.includes(char) ? '\\' + char : char).join('')).join('|');
+
   function renderMathText(container, value) {
     if (typeof value === 'string' && value.includes('\\(')) {
       container.replaceChildren();
       for (const token of value.split(/(\\\(.*?\\\))/g)) {
         const xml = window.CSCA.formulas?.[token];
-        if (typeof xml !== 'string') { container.append(token); continue; }
+        if (typeof xml !== 'string') {
+          if (token.startsWith('\\(')) container.append(token);
+          else {
+            const plain = document.createElement('span');
+            renderMathText(plain, token);
+            container.append(...plain.childNodes);
+          }
+          continue;
+        }
         const math = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
         container.append(math.localName === 'math' ? document.importNode(math, true) : token);
       }
       return;
     }
     // Render the bank's roots, logarithm bases and fractional powers as MathML.
-    const special = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
+    const ordinaryMath = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
+    const group = String.raw`\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)`;
+    const term = String.raw`[−-]?(?:\d*√(?:${group}|[\dA-Za-z]+)|\|[^|/\n]+\||[\dA-Za-zα-ωΑ-Ωπ₀-₉ₐₓᵦᵧₙₖᵥₘₚ⁰¹²³⁴⁵⁶⁷⁸⁹⁻′]+(?:${group})?|${group})`;
+    const quotient = String.raw`(?<![\p{L}\d/:])(?:${term})\s*[/⁄∕]\s*(?:${term})(?![\p{L}\d/])`;
+    const vulgar = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
+    const special = new RegExp(ordinaryMath.source.replace('|√', '') + '|' + fractionPattern + '|' + quotient + '|[' + vulgar + ']|√', 'gu');
     const math = (tag, content) => {
       const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', tag);
       if (content !== undefined) element.textContent = content;
@@ -321,7 +350,31 @@
     while ((match = special.exec(value))) {
       let end = special.lastIndex;
       let node;
-      if (match[0] === '√') {
+      if (/[/⁄∕]/u.test(match[0]) && !match[4] && !match[0].startsWith('log')) {
+        let depth = 0;
+        const divider = [...match[0]].findIndex(char => {
+          if (char === '(' || char === '[') depth++;
+          if (char === ')' || char === ']') depth--;
+          return depth === 0 && '/⁄∕'.includes(char);
+        });
+        const symbols = [...match[0]];
+        const [numerator, denominator] = [symbols.slice(0, divider).join(''), symbols.slice(divider + 1).join('')].map(part =>
+          part.trim().replace(/^\(([^()]*)\)$|^\[([^\[\]]*)\]$/u, '$1$2'));
+        node = math('mfrac');
+        for (const expression of [numerator, denominator]) {
+          const row = math('mrow');
+          for (const token of expression.split(/(√(?:\([^()]+\)|\d+|\p{L}))/gu)) {
+            if (token.startsWith('√')) {
+              const root = math('msqrt');
+              root.append(mathRow(token.slice(1).replace(/^\((.*)\)$/u, '$1')));
+              row.append(root);
+            } else if (token) row.append(mathRow(token));
+          }
+          node.append(row);
+        }
+      } else if (vulgar.includes(match[0])) {
+        node = fraction(...match[0].normalize('NFKC').split('⁄'));
+      } else if (match[0] === '√') {
         let radicand = '';
         if (value[end] === '(') {
           let depth = 1;
@@ -1786,7 +1839,9 @@
       const row = create('li', 'saved-item');
       const copy = create('div', 'saved-item-copy');
       copy.append(create('strong', '', card.title));
-      copy.append(create('span', 'math-copy', card.formula));
+      const formula = create('span', 'math-copy');
+      renderMathText(formula, card.formula);
+      copy.append(formula);
       const remove = create('button', 'icon-action', 'Убрать');
       remove.type = 'button';
       remove.addEventListener('click', () => toggleFormulaFavorite(card.id));
@@ -1848,12 +1903,14 @@
       heading.append(titleWrap, favorite);
       const formula = create('p', 'reference-formula math-copy');
       renderMathText(formula, card.formula);
-      article.append(heading, formula, create('p', 'reference-explanation', card.explanation));
+      const explanation = create('p', 'reference-explanation');
+      renderMathText(explanation, card.explanation);
+      article.append(heading, formula, explanation);
       if (Array.isArray(card.steps) && card.steps.length) {
         const algorithm = create('section', 'reference-algorithm');
         algorithm.append(create('h4', '', 'Как решать'));
         const steps = create('ol');
-        steps.append(...card.steps.map(step => create('li', '', step)));
+        fillList(steps, card.steps);
         algorithm.append(steps);
         article.append(algorithm);
       }
@@ -1861,12 +1918,13 @@
         const pitfalls = create('section', 'reference-pitfalls');
         pitfalls.append(create('h4', '', 'Частые ошибки и ограничения'));
         const list = create('ul');
-        list.append(...card.pitfalls.map(item => create('li', '', item)));
+        fillList(list, card.pitfalls);
         pitfalls.append(list);
         article.append(pitfalls);
       }
       const example = create('p', 'reference-example');
-      example.append(create('strong', '', 'Пример. '), card.example);
+      renderMathText(example, card.example);
+      example.prepend(create('strong', '', 'Пример. '));
       article.append(example);
       return article;
     }) : [create('p', 'reference-empty', 'По этому запросу ничего не нашлось. Попробуй другое слово или выбери все темы.') ]));
@@ -2100,9 +2158,9 @@
     byId('formulaFlashcardTopic').textContent = (group?.title || card.group) + (group?.translation ? ' · ' + group.translation : '');
     byId('formulaFlashcardTitle').textContent = card.title;
     byId('formulaFlashcardPrompt').hidden = false;
-    byId('formulaFlashcardAnswer').textContent = card.formula;
+    renderMathText(byId('formulaFlashcardAnswer'), card.formula);
     byId('formulaFlashcardAnswer').hidden = true;
-    byId('formulaFlashcardExplanation').textContent = card.explanation + ' Пример: ' + card.example;
+    renderMathText(byId('formulaFlashcardExplanation'), card.explanation + ' Пример. ' + card.example);
     byId('formulaFlashcardExplanation').hidden = true;
     byId('revealFormulaBtn').hidden = false;
     byId('formulaRecallActions').hidden = true;
