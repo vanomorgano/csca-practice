@@ -3065,6 +3065,120 @@
     }
   }
 
+  const officialResultsKey = 'cscaOfficialResults';
+  const officialResultDialog = byId('officialResultDialog');
+  const officialResultForm = byId('officialResultForm');
+  const officialResultFields = officialResultForm.elements;
+  const monthFormat = new Intl.DateTimeFormat('ru', { month: 'long', timeZone: 'UTC' });
+  const monthNames = Array.from({ length: 12 }, (_, i) => monthFormat.format(Date.UTC(2020, i, 1)));
+  const scoreFormat = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 });
+  let editedOfficialResult = null;
+  let officialResultTrigger = null;
+
+  monthNames.forEach((name, i) => {
+    const option = create('option', '', name.charAt(0).toUpperCase() + name.slice(1));
+    option.value = i + 1;
+    officialResultFields.month.append(option);
+  });
+  const officialSubjects = new Map(Array.from(officialResultFields.subject.options,
+    option => [option.value, option.textContent]));
+
+  function readOfficialResults() {
+    const records = load(officialResultsKey);
+    if (!Array.isArray(records)) return [];
+    return records.filter(record => record && typeof record.id === 'string' &&
+      officialSubjects.has(record.subject) && Number.isInteger(record.year) &&
+      record.year >= 1900 && record.year <= 9999 && Number.isInteger(record.month) &&
+      record.month >= 1 && record.month <= 12 && Number.isFinite(record.score) &&
+      record.score >= 0 && record.score <= 100 && typeof record.note === 'string')
+      .sort((a, b) => b.year - a.year || b.month - a.month || b.updatedAt - a.updatedAt);
+  }
+
+  function paintOfficialResults() {
+    const list = byId('officialResultsList');
+    const records = readOfficialResults();
+    list.replaceChildren();
+    byId('officialResultsEmpty').hidden = records.length > 0;
+    list.hidden = records.length === 0;
+    records.forEach((record, i) => {
+      const row = create('li', 'official-result-row');
+      const info = create('div');
+      const period = monthNames[record.month - 1] + ' ' + record.year;
+      info.append(create('strong', '', officialSubjects.get(record.subject) + ' · ' + scoreFormat.format(record.score) + ' из 100'));
+      const prior = records.slice(i + 1).find(item => item.subject === record.subject &&
+        (item.year !== record.year || item.month !== record.month));
+      const delta = prior ? Math.round((record.score - prior.score) * 100) / 100 : null;
+      const change = delta == null ? '' : ' · ' + (delta >= 0 ? '+' : '−') +
+        scoreFormat.format(Math.abs(delta)) + ' к прошлому результату';
+      info.append(create('p', 'panel-note', period.charAt(0).toUpperCase() + period.slice(1) + change));
+      if (record.note) info.append(create('p', 'panel-note', record.note.slice(0, 250)));
+      const edit = create('button', 'text-button', 'Изменить');
+      edit.type = 'button';
+      edit.setAttribute('aria-label', 'Изменить результат: ' + officialSubjects.get(record.subject) + ', ' + period);
+      edit.addEventListener('click', () => openOfficialResult(record, edit));
+      row.append(info, edit);
+      list.append(row);
+    });
+  }
+
+  function openOfficialResult(record, trigger) {
+    editedOfficialResult = record;
+    officialResultTrigger = trigger;
+    officialResultForm.reset();
+    const now = new Date();
+    officialResultFields.subject.value = record?.subject || 'math';
+    officialResultFields.month.value = record?.month ?? now.getMonth() + 1;
+    officialResultFields.year.value = record?.year ?? now.getFullYear();
+    officialResultFields.score.value = record ? scoreFormat.format(record.score) : '';
+    officialResultFields.note.value = record?.note || '';
+    byId('officialResultTitle').textContent = record ? 'Изменить результат CSCA' : 'Добавить результат CSCA';
+    byId('officialResultFormStatus').hidden = true;
+    officialResultDialog.showModal();
+  }
+
+  byId('addOfficialResult').addEventListener('click', event => openOfficialResult(null, event.currentTarget));
+  officialResultDialog.addEventListener('close', () => {
+    (officialResultTrigger?.isConnected ? officialResultTrigger : byId('addOfficialResult')).focus();
+  });
+  officialResultForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const status = byId('officialResultFormStatus');
+    const fail = message => {
+      status.textContent = message;
+      status.hidden = false;
+    };
+    const scoreText = officialResultFields.score.value.trim();
+    const score = Number(scoreText.replace(',', '.'));
+    if (!/^[0-9]{1,3}(?:[.,][0-9]{1,2})?$/.test(scoreText) || score > 100) {
+      return fail('Введи балл от 0 до 100 с точностью до двух знаков после запятой.');
+    }
+    const records = readOfficialResults();
+    const subject = officialResultFields.subject.value;
+    const month = Number(officialResultFields.month.value);
+    const year = Number(officialResultFields.year.value);
+    const current = editedOfficialResult && records.find(item => item.id === editedOfficialResult.id);
+    if (editedOfficialResult && (!current || current.updatedAt !== editedOfficialResult.updatedAt)) {
+      return fail('Запись обновилась. Закрой окно и открой её заново.');
+    }
+    if (records.some(item => item.id !== current?.id && item.subject === subject &&
+      item.month === month && item.year === year)) {
+      return fail('Уже есть результат по этому предмету за выбранный месяц. Его можно изменить в списке.');
+    }
+    const id = current?.id || Array.from(crypto.getRandomValues(new Uint32Array(4)),
+      value => value.toString(16).padStart(8, '0')).join('');
+    const record = { id, subject, month, year, score, note: officialResultFields.note.value.trim(), updatedAt: Date.now() };
+    if (!save(officialResultsKey, [...records.filter(item => item.id !== id), record])) {
+      return fail('Не удалось сохранить результат на этом устройстве.');
+    }
+    paintOfficialResults();
+    officialResultDialog.close();
+  });
+  window.addEventListener('csca-cloud-applied', paintOfficialResults);
+  window.addEventListener('storage', event => {
+    if (event.key === officialResultsKey || event.key === null) paintOfficialResults();
+  });
+  paintOfficialResults();
+
   byId('examDate').value = load(examDateKey) || '';
   byId('examDate').addEventListener('change', () => {
     save(examDateKey, byId('examDate').value || null);

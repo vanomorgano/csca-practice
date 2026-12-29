@@ -6,28 +6,28 @@
   <meta name="theme-color" content="#f5f6fa">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=76"></script>
+  <script src="frame-guard.js?v=77"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=76">
-  <script src="theme.js?v=76"></script>
-  <link rel="stylesheet" href="style.css?v=76">
-  <link rel="stylesheet" href="design.css?v=76">
+  <link rel="manifest" href="manifest.json?v=77">
+  <script src="theme.js?v=77"></script>
+  <link rel="stylesheet" href="style.css?v=77">
+  <link rel="stylesheet" href="design.css?v=77">
   <title>CSCA · Пробный дизайн</title>
-  <script defer src="session-questions.js?v=76"></script>
-  <script defer src="sample-prototypes.js?v=76"></script>
-  <script defer src="questions.js?v=76"></script>
-  <script defer src="vocabulary.js?v=76"></script>
-  <script defer src="sync-config.js?v=76"></script>
-  <script defer src="daily-plan.js?v=76"></script>
-  <script defer src="past-papers.js?v=76"></script>
-  <script defer src="sync.js?v=76"></script>
-  <script defer src="learning-tools.js?v=76"></script>
-  <script defer src="archive.js?v=76"></script>
-  <script defer src="app.js?v=76"></script>
+  <script defer src="session-questions.js?v=77"></script>
+  <script defer src="sample-prototypes.js?v=77"></script>
+  <script defer src="questions.js?v=77"></script>
+  <script defer src="vocabulary.js?v=77"></script>
+  <script defer src="sync-config.js?v=77"></script>
+  <script defer src="daily-plan.js?v=77"></script>
+  <script defer src="past-papers.js?v=77"></script>
+  <script defer src="sync.js?v=77"></script>
+  <script defer src="learning-tools.js?v=77"></script>
+  <script defer src="archive.js?v=77"></script>
+  <script defer src="app.js?v=77"></script>
 </head>
 <body>
   <div class="shell">
@@ -261,6 +261,12 @@
           </div>
           <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
           <button type="button" class="secondary-button" id="cloudRetry" hidden>Повторить сейчас</button>
+        </section>
+        <section class="panel exam-results-panel" aria-labelledby="officialResultsTitle">
+          <h2 id="officialResultsTitle" class="section-title">Результаты CSCA</h2>
+          <p id="officialResultsEmpty" class="panel-note">Здесь будут результаты реальных экзаменов.</p>
+          <ul id="officialResultsList" class="official-results-list" hidden></ul>
+          <button type="button" class="secondary-button" id="addOfficialResult">Добавить результат</button>
         </section>
         <section class="panel learning-panel" aria-label="Подготовка к экзамену">
           <label for="examDate">Дата экзамена</label>
@@ -621,6 +627,31 @@
     <button type="button" class="primary-button" id="practiceFavorites" hidden>Тренировать сохранённые задания <span aria-hidden="true">→</span></button>
     <section class="favorites-section"><h3>Задания</h3><ul id="favoriteQuestionsList" class="saved-list"></ul></section>
     <section class="favorites-section"><h3>Формулы и теория</h3><ul id="favoriteFormulasList" class="saved-list"></ul></section>
+  </dialog>
+
+  <dialog id="officialResultDialog" aria-labelledby="officialResultTitle">
+    <div class="dialog-heading">
+      <h2 id="officialResultTitle">Добавить результат CSCA</h2>
+      <form method="dialog"><button type="submit" class="quiet-button close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <form id="officialResultForm" class="official-result-form">
+      <label>Предмет
+        <select name="subject" required>
+          <option value="math">Математика</option>
+          <option value="physics">Физика</option>
+          <option value="chemistry">Химия</option>
+          <option value="chinese">Китайский язык</option>
+        </select>
+      </label>
+      <div class="official-result-date">
+        <label>Месяц <select name="month" required></select></label>
+        <label>Год <input name="year" type="number" inputmode="numeric" min="1900" max="9999" step="1" required></label>
+      </div>
+      <label>Балл <input name="score" type="text" inputmode="decimal" maxlength="6" placeholder="Например, 85,5" required></label>
+      <label>Заметка <textarea name="note" rows="2" maxlength="250" placeholder="Необязательно"></textarea></label>
+      <p class="panel-note" id="officialResultFormStatus" role="status" hidden></p>
+      <button type="submit" class="primary-button">Сохранить результат</button>
+    </form>
   </dialog>
 
   <dialog id="historyDialog" aria-labelledby="historyTitle">

@@ -632,3 +632,18 @@ test('a date can reach a device with unsynced progress without replacing that pr
   assert.equal(h.get('cscaStats').done, 3);
   assert.equal(h.row.revision, 1);
 });
+
+test('official results are uploaded with private progress and downloaded on an empty device', async () => {
+  const record = { id: 'real1', year: 2026, month: 12, subject: 'math', score: 87.5, note: '', updatedAt: 1 };
+  const writer = harness({ revision: 0, baseline: 0, initial: { cscaOfficialResults: [record] } });
+  await writer.events.DOMContentLoaded();
+  await settle();
+  assert.deepEqual(JSON.parse(writer.row.data.values.cscaOfficialResults), [record]);
+
+  const reader = harness({ baseline: 0, initial: { cscaStats: { done: 0 } } });
+  reader.row = writer.row;
+  await reader.events.DOMContentLoaded();
+  await settle();
+  assert.deepEqual(reader.get('cscaOfficialResults'), [record]);
+  assert.ok(reader.emitted.includes('csca-cloud-applied'));
+});

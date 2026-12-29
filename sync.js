@@ -5,7 +5,7 @@
     'cscaReviewSchedule','cscaFavorites','cscaFormulaFavorites','cscaExamHistory',
     'cscaEnglishWordStats','cscaEnglishWordReview','cscaFormulaRecall','cscaDailyPlan',
     'cscaDailyStats','cscaActiveSession','cscaSessionsByMode','cscaQuestionNotes','cscaQuestionReports'];
-  const optionalKeys = ['cscaAttemptHistory','cscaSavedWords','cscaExamDate','cscaTrainingTransfer','cscaLocalTransfer','cscaLearningSize'];
+  const optionalKeys = ['cscaAttemptHistory','cscaSavedWords','cscaExamDate','cscaTrainingTransfer','cscaLocalTransfer','cscaLearningSize','cscaOfficialResults'];
   keys.push(...optionalKeys);
   const sessionKey = 'cscaCloudAuthV1', baselineKey = 'cscaCloudBaselineV1';
   const pendingKey = 'cscaCloudPendingV1', backupKey = 'cscaCloudBackupV1';
@@ -64,6 +64,17 @@
       ...(Array.isArray(parsed(cloud,'cscaExamHistory',[])) ? parsed(cloud,'cscaExamHistory',[]) : [])];
     put('cscaExamHistory', [...new Map(history.map((entry,i) => [entry?.startedAt ?? 'unknown-'+i, entry])).values()]
       .sort((x,y) => (y?.startedAt || 0)-(x?.startedAt || 0)).slice(0,30));
+    const officialResults = new Map();
+    for (const data of [cloud, local]) {
+      const records = parsed(data, 'cscaOfficialResults', []);
+      if (!Array.isArray(records)) continue;
+      for (const record of records) {
+        if (typeof record?.id !== 'string' || !Number.isFinite(record.updatedAt)) continue;
+        const previous = officialResults.get(record.id);
+        if (!previous || record.updatedAt > previous.updatedAt) officialResults.set(record.id, record);
+      }
+    }
+    if (officialResults.size) put('cscaOfficialResults', [...officialResults.values()]);
     // Keep this device's current session and preferences.
     for (const key of ['cscaQuestionLanguage','cscaDailyPlan','cscaActiveSession','cscaSessionsByMode','cscaQuestionReports','cscaLocalTransfer','cscaLearningSize']) {
       if (local.values[key] != null) result.values[key] = local.values[key];
@@ -318,7 +329,7 @@
     const stats = parsed(data,'cscaStats',{});
     const words = parsed(data,'cscaEnglishWordStats',{});
     return count(stats.done) > 0 || Object.values(object(words)).some(v => count(v?.seen) > 0) ||
-      ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaExamHistory','cscaSavedWords'].some(key => {
+      ['cscaWrong','cscaDeferred','cscaFavorites','cscaFormulaFavorites','cscaExamHistory','cscaSavedWords','cscaOfficialResults'].some(key => {
         const value = parsed(data,key,[]); return Array.isArray(value) && value.length > 0;
       }) || Boolean(parsed(data,'cscaExamDate',null)) ||
       ['cscaQuestionNotes','cscaFormulaRecall','cscaReviewSchedule','cscaAttemptHistory','cscaTrainingTransfer'].some(key => Object.keys(object(parsed(data,key,{}))).length > 0);
