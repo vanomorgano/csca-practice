@@ -3,31 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f3ec">
+  <meta name="theme-color" content="#f5f6fa">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
-  <script src="frame-guard.js?v=75"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://wtiyewietmcpqnmsdfvc.supabase.co wss://wtiyewietmcpqnmsdfvc.supabase.co; object-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+  <script src="frame-guard.js?v=76"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json?v=75">
-  <script src="theme.js?v=75"></script>
-  <link rel="stylesheet" href="style.css?v=75">
-  <link rel="stylesheet" href="design.css?v=75">
+  <link rel="manifest" href="manifest.json?v=76">
+  <script src="theme.js?v=76"></script>
+  <link rel="stylesheet" href="style.css?v=76">
+  <link rel="stylesheet" href="design.css?v=76">
   <title>CSCA · Пробный дизайн</title>
-  <script defer src="session-questions.js?v=75"></script>
-  <script defer src="sample-prototypes.js?v=75"></script>
-  <script defer src="questions.js?v=75"></script>
-  <script defer src="vocabulary.js?v=75"></script>
-  <script defer src="sync-config.js?v=75"></script>
-  <script defer src="daily-plan.js?v=75"></script>
-  <script defer src="past-papers.js?v=75"></script>
-  <script defer src="sync.js?v=75"></script>
-  <script defer src="learning-tools.js?v=75"></script>
-  <script defer src="archive.js?v=75"></script>
-  <script defer src="app.js?v=75"></script>
+  <script defer src="session-questions.js?v=76"></script>
+  <script defer src="sample-prototypes.js?v=76"></script>
+  <script defer src="questions.js?v=76"></script>
+  <script defer src="vocabulary.js?v=76"></script>
+  <script defer src="sync-config.js?v=76"></script>
+  <script defer src="daily-plan.js?v=76"></script>
+  <script defer src="past-papers.js?v=76"></script>
+  <script defer src="sync.js?v=76"></script>
+  <script defer src="learning-tools.js?v=76"></script>
+  <script defer src="archive.js?v=76"></script>
+  <script defer src="app.js?v=76"></script>
 </head>
 <body>
   <div class="shell">
@@ -57,8 +57,8 @@
             <p class="hero-meta"><strong id="bankCount">1103</strong> заданий <span aria-hidden="true">·</span> 4 раздела</p>
           </div>
           <div class="hero-plot" aria-hidden="true">
-            <canvas id="heroGraph" width="600" height="360"></canvas>
-            <span class="plot-formula">y = x²</span>
+            <canvas id="heroGraph" width="900" height="480"></canvas>
+            
           </div>
         </section>
 
@@ -108,7 +108,7 @@
           <div id="dailyPlanItems" class="daily-plan-items"></div>
         </section>
         </div>
-        <section class="word-home-card" aria-labelledby="wordHomeTitle">
+        <div class="extra-study"><section class="word-home-card" aria-labelledby="wordHomeTitle">
           <div class="word-home-heading">
             <div><h2 id="wordHomeTitle">Тренажёр английского</h2></div>
             <span class="word-home-icon" aria-hidden="true">Aa</span>
@@ -145,7 +145,7 @@
             <button type="button" class="primary-button" id="mockBtn">Начать пробник <span aria-hidden="true">→</span></button>
           </article>
         </section>
-        <p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
+        </div><p id="offlineStatus" class="offline-status" role="status" aria-live="polite">Офлайн-режим подготовится после открытия сайта.</p>
       </div>
 
       <section class="app-tab practice-tab" id="practiceTab" hidden aria-labelledby="topicsTitle">
@@ -202,32 +202,6 @@
           <h1 id="profileTitle" tabindex="-1">Мой прогресс</h1>
           <p>Ответы и задания, к которым стоит вернуться.</p>
         </header>
-        <section class="panel cloud-panel" aria-labelledby="cloudTitle">
-          <h2 id="cloudTitle" class="section-title">Аккаунт и синхронизация</h2>
-          <p class="panel-note">Один прогресс на всех устройствах.</p>
-          <button type="button" class="primary-button cloud-google" id="cloudGoogle">Войти через Google</button>
-          <details id="cloudEmailOption" class="cloud-email-option">
-            <summary>Войти по электронной почте</summary>
-            <form id="cloudLoginForm">
-              <label for="cloudEmail">Электронная почта</label>
-              <input id="cloudEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-              <button type="submit" class="secondary-button">Получить ссылку для входа</button>
-            </form>
-          </details>
-          <div id="cloudControls" hidden>
-            <p id="cloudAccount"></p>
-            <button type="button" class="secondary-button" id="cloudMerge" hidden>Объединить прогресс устройств</button>
-            <details class="cloud-copy-tools">
-              <summary>Управление копиями</summary>
-              <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
-              <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
-              <button type="button" class="secondary-button" id="cloudRestore" hidden>Восстановить копию на устройстве</button>
-            </details>
-            <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
-          </div>
-          <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
-          <button type="button" class="secondary-button" id="cloudRetry" hidden>Повторить сейчас</button>
-        </section>
         <section id="progressPanel" class="panel progress-panel" tabindex="-1" aria-labelledby="progressTitle">
           <h2 id="progressTitle" class="section-title">Статистика</h2>
           <dl class="stats">
@@ -261,6 +235,32 @@
           <button type="button" class="row-button reset-open-button" id="resetProgressBtn">
             <span>Сбросить прогресс</span><span aria-hidden="true">↺</span>
           </button>
+        </section>
+        <section class="panel cloud-panel" aria-labelledby="cloudTitle">
+          <h2 id="cloudTitle" class="section-title">Аккаунт и синхронизация</h2>
+          <p class="panel-note">Один прогресс на всех устройствах.</p>
+          <button type="button" class="primary-button cloud-google" id="cloudGoogle">Войти через Google</button>
+          <details id="cloudEmailOption" class="cloud-email-option">
+            <summary>Войти по электронной почте</summary>
+            <form id="cloudLoginForm">
+              <label for="cloudEmail">Электронная почта</label>
+              <input id="cloudEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+              <button type="submit" class="secondary-button">Получить ссылку для входа</button>
+            </form>
+          </details>
+          <div id="cloudControls" hidden>
+            <p id="cloudAccount"></p>
+            <button type="button" class="secondary-button" id="cloudMerge" hidden>Объединить прогресс устройств</button>
+            <details class="cloud-copy-tools">
+              <summary>Управление копиями</summary>
+              <button type="button" class="secondary-button" id="cloudDownload">Загрузить из облака</button>
+              <button type="button" class="secondary-button" id="cloudUpload">Сохранить с этого устройства</button>
+              <button type="button" class="secondary-button" id="cloudRestore" hidden>Восстановить копию на устройстве</button>
+            </details>
+            <button type="button" class="text-button" id="cloudLogout">Выйти из аккаунта</button>
+          </div>
+          <p id="cloudStatus" class="panel-note" role="status" aria-live="polite"></p>
+          <button type="button" class="secondary-button" id="cloudRetry" hidden>Повторить сейчас</button>
         </section>
         <section class="panel learning-panel" aria-label="Подготовка к экзамену">
           <label for="examDate">Дата экзамена</label>

@@ -40,7 +40,7 @@ test('переключает тему, восстанавливает её по�
   await toggle.click();
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'light');
-  await expect(root).toHaveCSS('background-color', 'rgb(244, 243, 236)');
+  await expect(root).toHaveCSS('background-color', 'rgb(245, 246, 250)');
   await page.setViewportSize({ width: 320, height: 640 });
   const shellFits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   expect(shellFits).toBe(true);

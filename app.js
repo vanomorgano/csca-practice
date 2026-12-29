@@ -286,6 +286,14 @@
   const fractionPattern = referenceFractions.map(text => Array.from(text, char =>
     '.+*?^$()[]{}|'.includes(char) ? '\\' + char : char).join('')).join('|');
 
+  const ordinaryMath = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
+  const group = String.raw`\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)`;
+  const term = String.raw`[−-]?(?:\d*√(?:${group}|[\dA-Za-z]+)|\|[^|/\n]+\||[\dA-Za-zα-ωΑ-Ωπ₀-₉ₐₓᵦᵧₙₖᵥₘₚ⁰¹²³⁴⁵⁶⁷⁸⁹⁻′]+(?:${group})?|${group})`;
+  const quotient = String.raw`(?:${term})\s*[/⁄∕]\s*(?:${term})(?![\p{L}\d/])`;
+  const vulgar = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
+  const fractionalBase = /\(([−-]?\d+)\s*[/⁄∕]\s*(\d+)\)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+|\^[−-]?\d+)/u;
+  const mathPattern = new RegExp(ordinaryMath.source.replace('|√', '') + '|' + fractionalBase.source + '|' + fractionPattern + '|' + quotient + '|[' + vulgar + ']|√', 'gu');
+
   function renderMathText(container, value) {
     if (typeof value === 'string' && value.includes('\\(')) {
       container.replaceChildren();
@@ -306,13 +314,8 @@
       return;
     }
     // Render the bank's roots, logarithm bases and fractional powers as MathML.
-    const ordinaryMath = /(?:\(([−-]?\d+)\/(\d+)\) · )?x\^\(([−-]?\d+)\/(\d+)\)|log[₀-₉ₐₓᵦ]+(?:⁄[₀-₉]+)?|√/gu;
-    const group = String.raw`\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)`;
-    const term = String.raw`[−-]?(?:\d*√(?:${group}|[\dA-Za-z]+)|\|[^|/\n]+\||[\dA-Za-zα-ωΑ-Ωπ₀-₉ₐₓᵦᵧₙₖᵥₘₚ⁰¹²³⁴⁵⁶⁷⁸⁹⁻′]+(?:${group})?|${group})`;
-    const quotient = String.raw`(?:${term})\s*[/⁄∕]\s*(?:${term})(?![\p{L}\d/])`;
-    const vulgar = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
-    const fractionalBase = /\(([−-]?\d+)\s*[/⁄∕]\s*(\d+)\)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+|\^[−-]?\d+)/u;
-    const special = new RegExp(ordinaryMath.source.replace('|√', '') + '|' + fractionalBase.source + '|' + fractionPattern + '|' + quotient + '|[' + vulgar + ']|√', 'gu');
+    const special = mathPattern;
+    special.lastIndex = 0;
     const math = (tag, content) => {
       const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', tag);
       if (content !== undefined) element.textContent = content;
@@ -2614,56 +2617,20 @@
     const context = canvas.getContext('2d');
     if (!context) return;
     const { width, height } = canvas;
-    const dark = document.documentElement.dataset.theme === 'dark';
     context.clearRect(0, 0, width, height);
-    const originX = 288;
-    const originY = 279;
-    const scaleX = 59;
-    const scaleY = 30;
-
-    context.lineWidth = 1;
-    context.strokeStyle = dark ? '#a4d3b629' : '#315b4a27';
-    context.beginPath();
-    for (let x = originX % scaleX; x < width; x += scaleX) {
-      context.moveTo(x, 0);
-      context.lineTo(x, height);
-    }
-    for (let y = originY % scaleY; y < height; y += scaleY) {
-      context.moveTo(0, y);
-      context.lineTo(width, y);
-    }
-    context.stroke();
-
-    context.strokeStyle = dark ? '#a4d3b673' : '#315b4a5a';
-    context.beginPath();
-    context.moveTo(0, originY);
-    context.lineTo(width, originY);
-    context.moveTo(originX, height);
-    context.lineTo(originX, 0);
-    context.stroke();
-
-    const curve = context.createLinearGradient(98, 0, 460, height);
-    curve.addColorStop(0, dark ? '#83bd9c' : '#41765d');
-    curve.addColorStop(0.55, dark ? '#b9e3cb' : '#1d543f');
-    curve.addColorStop(1, dark ? '#8ec6a6' : '#638675');
-    context.strokeStyle = curve;
-    context.lineWidth = 4;
-    context.lineCap = 'round';
-    context.shadowColor = '#82e6b170';
-    context.shadowBlur = 0;
-    context.beginPath();
-    for (let x = -3.2; x <= 3.2; x += 0.035) {
-      context.lineTo(originX + x * scaleX, originY - x * x * scaleY);
-    }
-    context.stroke();
-    context.shadowBlur = 0;
-
-    for (const x of [-2, 0, 2]) {
-      context.fillStyle = dark ? '#d1eddb' : '#244e3e';
+    context.save();
+    context.translate(width * .55, height * .50);
+    context.rotate(-.38);
+    // A family of ellipses with a common centre.
+    for (let i = 0; i <= 30; i++) {
+      const t = i / 30;
       context.beginPath();
-      context.arc(originX + x * scaleX, originY - x * x * scaleY, 5, 0, 2 * Math.PI);
-      context.fill();
+      context.ellipse(0, 0, 392 - t * 225, 85 + t * 122, t * 1.8, 0, Math.PI * 2);
+      context.strokeStyle = i === 0 ? '#d9ff91' : 'rgba(255,255,255,' + (.8 - t * .57) + ')';
+      context.lineWidth = i === 0 ? 4 : 1.7;
+      context.stroke();
     }
+    context.restore();
   }
 
   function updateOfflineStatus() {
@@ -3519,6 +3486,6 @@
   paintDeferred();
   paintWordHome();
   drawHeroGraph();
-  document.addEventListener('csca-theme-change', drawHeroGraph);
+
   setupOfflineMode();
 })();

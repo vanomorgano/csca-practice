@@ -9,7 +9,7 @@
   function applyTheme(theme) {
     const dark = theme === 'dark';
     root.dataset.theme = dark ? 'dark' : 'light';
-    themeColor.content = dark ? '#080909' : '#f4f3ec';
+    themeColor.content = dark ? '#080909' : '#f5f6fa';
     colorScheme.content = root.dataset.theme;
     const toggle = document.getElementById('themeToggle');
     if (toggle) {
